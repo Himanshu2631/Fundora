@@ -140,7 +140,7 @@ function SignupContent() {
         if (cleanReferral) {
           localStorage.setItem("fundora-pending-referral", cleanReferral);
         }
-      } catch {}
+      } catch { }
     }
 
     if (result.data?.session) {
@@ -154,7 +154,7 @@ function SignupContent() {
           if (refRes.status < 500) {
             localStorage.removeItem("fundora-pending-referral");
           }
-        } catch {}
+        } catch { }
       }
       try {
         const res = await fetch("/api/stripe/checkout", {
@@ -167,7 +167,7 @@ function SignupContent() {
           window.location.href = checkoutData.url;
           return;
         }
-      } catch {}
+      } catch { }
     }
 
     setSuccessMsg(`Registration initiated for ${selectedTier.toUpperCase()} tier! Please check your email to verify your address.`);
@@ -382,8 +382,8 @@ function SignupContent() {
                       key={tier.id}
                       onClick={() => setSelectedTier(tier.id)}
                       className={`border p-4 rounded-xl cursor-pointer select-none transition-all duration-300 ${selectedTier === tier.id
-                          ? "bg-[#C4A054]/5 border-[#C4A054] shadow-sm"
-                          : "bg-white/[0.01] border-white/10 hover:border-white/30"
+                        ? "bg-[#C4A054]/5 border-[#C4A054] shadow-sm"
+                        : "bg-white/[0.01] border-white/10 hover:border-white/30"
                         }`}
                     >
                       <div className="flex justify-between items-center mb-2">

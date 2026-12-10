@@ -113,7 +113,7 @@ export default function ImpactScoresDashboardPage() {
         const json = await res.json();
         setReferralData(json.data || null);
       }
-    } catch {}
+    } catch { }
   };
 
   useEffect(() => {
@@ -566,17 +566,15 @@ export default function ImpactScoresDashboardPage() {
                   {topThree.map((entry, idx) => (
                     <Card
                       key={`${entry.rank}-${entry.displayName}-${idx}`}
-                      className={`p-4 border ${
-                        entry.isCurrentUser ? "border-accent bg-accent/5" : "border-border bg-card"
-                      }`}
+                      className={`p-4 border ${entry.isCurrentUser ? "border-accent bg-accent/5" : "border-border bg-card"
+                        }`}
                     >
                       <div className="flex items-center justify-between">
                         <Badge
-                          className={`text-[10px] font-bold ${
-                            entry.rank === 1
+                          className={`text-[10px] font-bold ${entry.rank === 1
                               ? "bg-amber-500/20 text-amber-400 border-amber-500/35"
                               : "bg-secondary text-foreground border-border"
-                          }`}
+                            }`}
                         >
                           Rank #{entry.rank}
                         </Badge>
@@ -956,9 +954,8 @@ export default function ImpactScoresDashboardPage() {
                     </td>
                     <td className="py-3.5 px-5">{renderStatusBadge(item.status)}</td>
                     <td
-                      className={`py-3.5 px-5 text-right font-mono font-bold ${
-                        item.points > 0 ? "text-emerald-400" : item.points < 0 ? "text-sky-400" : "text-muted-foreground"
-                      }`}
+                      className={`py-3.5 px-5 text-right font-mono font-bold ${item.points > 0 ? "text-emerald-400" : item.points < 0 ? "text-sky-400" : "text-muted-foreground"
+                        }`}
                     >
                       {item.points > 0 ? `+${item.points}` : item.points} pts
                     </td>

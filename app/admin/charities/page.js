@@ -158,12 +158,12 @@ export default function AdminCharitiesPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.name.trim()) {
-      setFormError("Charity name is required.");
+    if (!formData.name.trim() || formData.name.trim().length < 2) {
+      setFormError("Charity name must be at least 2 characters.");
       return;
     }
-    if (!formData.description.trim()) {
-      setFormError("Description is required.");
+    if (!formData.description.trim() || formData.description.trim().length < 10) {
+      setFormError("Charity description must be at least 10 characters.");
       return;
     }
 

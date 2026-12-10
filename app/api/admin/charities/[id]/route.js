@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin, handleAdminApiError } from "@/lib/admin-auth";
+import { createAdminClient } from "@/lib/supabase-admin";
 
 export const dynamic = "force-dynamic";
 
@@ -7,7 +8,8 @@ const ALLOWED_STATUSES = new Set(["Active", "Pending Vetting", "Suspended"]);
 
 export async function PATCH(request, context) {
   try {
-    const { supabase } = await requireAdmin(request);
+    await requireAdmin(request);
+    const dbClient = await createAdminClient(request?.cookies);
     const params = await context.params;
     const charityId = params?.id;
 
@@ -70,7 +72,7 @@ export async function PATCH(request, context) {
       return NextResponse.json({ error: "No valid fields provided for update." }, { status: 400 });
     }
 
-    const { data, error } = await supabase
+    const { data, error } = await dbClient
       .from("charities")
       .update(updates)
       .eq("id", charityId)
@@ -87,7 +89,8 @@ export async function PATCH(request, context) {
 
 export async function DELETE(request, context) {
   try {
-    const { supabase } = await requireAdmin(request);
+    await requireAdmin(request);
+    const dbClient = await createAdminClient(request?.cookies);
     const params = await context.params;
     const charityId = params?.id;
 
@@ -95,7 +98,7 @@ export async function DELETE(request, context) {
       return NextResponse.json({ error: "Charity ID is required." }, { status: 400 });
     }
 
-    const { error } = await supabase.from("charities").delete().eq("id", charityId);
+    const { error } = await dbClient.from("charities").delete().eq("id", charityId);
     if (error) throw error;
 
     return NextResponse.json({ success: true });

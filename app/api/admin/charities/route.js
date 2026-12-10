@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin, handleAdminApiError } from "@/lib/admin-auth";
+import { createAdminClient } from "@/lib/supabase-admin";
 
 export const dynamic = "force-dynamic";
 
@@ -7,8 +8,9 @@ const ALLOWED_STATUSES = new Set(["Active", "Pending Vetting", "Suspended"]);
 
 export async function GET(request) {
   try {
-    const { supabase } = await requireAdmin(request);
-    const { data, error } = await supabase
+    await requireAdmin(request);
+    const dbClient = await createAdminClient(request?.cookies);
+    const { data, error } = await dbClient
       .from("charities")
       .select("*")
       .order("created_at", { ascending: false });
@@ -23,7 +25,8 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const { supabase } = await requireAdmin(request);
+    await requireAdmin(request);
+    const dbClient = await createAdminClient(request?.cookies);
     const body = await request.json().catch(() => ({}));
 
     const name = typeof body.name === "string" ? body.name.trim() : "";
@@ -56,13 +59,24 @@ export async function POST(request) {
       verified_at: status === "Active" ? new Date().toISOString() : null,
     };
 
-    const { data, error } = await supabase
+    const { data, error } = await dbClient
       .from("charities")
       .insert(payload)
       .select()
       .single();
 
-    if (error) throw error;
+    if (error) {
+      if (error.code === "23505" || error.code === "23514" || error.code === "22P02") {
+        return NextResponse.json({ error: error.message || "Invalid charity field values." }, { status: 400 });
+      }
+      if (error.code === "42703") {
+        return NextResponse.json(
+          { error: "Database schema missing required charity columns; ensure Objective 1 migration is applied and server is restarted." },
+          { status: 500 }
+        );
+      }
+      throw error;
+    }
 
     return NextResponse.json({ success: true, data }, { status: 201 });
   } catch (err) {

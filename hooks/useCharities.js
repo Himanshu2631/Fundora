@@ -80,7 +80,7 @@ export function useCharities() {
             userName: user.user_metadata?.full_name || user.email.split("@")[0],
             details: { allocationsSummary: summary },
           }),
-        }).catch(() => {});
+        }).catch(() => { });
       }
     } catch (err) {
       setError(err.message || "Failed to save charity allocation.");

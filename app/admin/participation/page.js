@@ -113,9 +113,8 @@ export default function AdminParticipationPage() {
       setReviewingVol(null);
       setActionMsg({
         type: "success",
-        text: `Volunteer log ${reviewAction}d successfully${
-          json.awardResult?.points_awarded ? ` (+${json.awardResult.points_awarded} pts awarded)` : ""
-        }${json.reversalResult?.points_reversed ? ` (-${json.reversalResult.points_reversed} pts reversed)` : ""}.`,
+        text: `Volunteer log ${reviewAction}d successfully${json.awardResult?.points_awarded ? ` (+${json.awardResult.points_awarded} pts awarded)` : ""
+          }${json.reversalResult?.points_reversed ? ` (-${json.reversalResult.points_reversed} pts reversed)` : ""}.`,
       });
       await loadData();
     } catch (err) {
@@ -301,11 +300,10 @@ export default function AdminParticipationPage() {
                 setStatusFilter("all");
                 setCategoryFilter("all");
               }}
-              className={`text-xs gap-1.5 ${
-                activeTab === tab.id
-                  ? "bg-red-600 text-white border-red-600"
-                  : "bg-[#0A1C16] border-[#162520] text-[#8A9690]"
-              }`}
+              className={`text-xs gap-1.5 ${activeTab === tab.id
+                ? "bg-red-600 text-white border-red-600"
+                : "bg-[#0A1C16] border-[#162520] text-[#8A9690]"
+                }`}
             >
               <tab.icon className="w-3.5 h-3.5" /> {tab.label}
             </Button>
@@ -331,9 +329,8 @@ export default function AdminParticipationPage() {
                   size="sm"
                   variant="outline"
                   onClick={() => setStatusFilter(st)}
-                  className={`text-[10px] h-10 capitalize ${
-                    statusFilter === st ? "bg-accent text-[#060C0A] border-accent font-bold" : "border-[#162520] text-[#8A9690]"
-                  }`}
+                  className={`text-[10px] h-10 capitalize ${statusFilter === st ? "bg-accent text-[#060C0A] border-accent font-bold" : "border-[#162520] text-[#8A9690]"
+                    }`}
                 >
                   {st}
                 </Button>
@@ -352,9 +349,8 @@ export default function AdminParticipationPage() {
                   size="sm"
                   variant="outline"
                   onClick={() => setStatusFilter(st)}
-                  className={`text-[10px] h-10 capitalize ${
-                    statusFilter === st ? "bg-accent text-[#060C0A] border-accent font-bold" : "border-[#162520] text-[#8A9690]"
-                  }`}
+                  className={`text-[10px] h-10 capitalize ${statusFilter === st ? "bg-accent text-[#060C0A] border-accent font-bold" : "border-[#162520] text-[#8A9690]"
+                    }`}
                 >
                   {st.replace("_", " ")}
                 </Button>
@@ -381,9 +377,8 @@ export default function AdminParticipationPage() {
                 size="sm"
                 variant="outline"
                 onClick={() => setStatusFilter(statusFilter === "suspicious" ? "all" : "suspicious")}
-                className={`h-10 text-[10px] ${
-                  statusFilter === "suspicious" ? "bg-red-600 text-white border-red-600" : "border-[#162520] text-[#8A9690]"
-                }`}
+                className={`h-10 text-[10px] ${statusFilter === "suspicious" ? "bg-red-600 text-white border-red-600" : "border-[#162520] text-[#8A9690]"
+                  }`}
               >
                 Flagged Only
               </Button>
@@ -426,13 +421,12 @@ export default function AdminParticipationPage() {
                   </TableCell>
                   <TableCell>
                     <Badge
-                      className={`text-[9px] capitalize ${
-                        v.status === "approved"
-                          ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/25"
-                          : v.status === "pending"
-                            ? "bg-amber-500/15 text-amber-400 border-amber-500/25"
-                            : "bg-red-500/15 text-red-400 border-red-500/25"
-                      }`}
+                      className={`text-[9px] capitalize ${v.status === "approved"
+                        ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/25"
+                        : v.status === "pending"
+                          ? "bg-amber-500/15 text-amber-400 border-amber-500/25"
+                          : "bg-red-500/15 text-red-400 border-red-500/25"
+                        }`}
                     >
                       {v.status}
                     </Badge>

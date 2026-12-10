@@ -477,7 +477,7 @@ export async function processStripeWebhookEvent(event, { supabase, stripe, email
               amount: payment.amount,
               paymentType: payment.payment_type || "one_time_donation",
               invoiceId: payment.stripe_invoice_id || invoiceRef,
-            }).catch(() => {});
+            }).catch(() => { });
           }
         }
         break;
@@ -509,7 +509,7 @@ export async function processStripeWebhookEvent(event, { supabase, stripe, email
               userName: profile.full_name || profile.email.split("@")[0],
               amount: payment.amount,
               invoiceId: payment.stripe_invoice_id,
-            }).catch(() => {});
+            }).catch(() => { });
           }
         }
         break;
@@ -576,7 +576,7 @@ export async function processStripeWebhookEvent(event, { supabase, stripe, email
             userName,
             updateTitle: isUpgrade ? "Membership Upgraded!" : "Membership Updated",
             updateDetails: `Your membership tier changed to ${newPlan?.name || "Giving Plan"}.`,
-          }).catch(() => {});
+          }).catch(() => { });
         }
         break;
       }
@@ -603,7 +603,7 @@ export async function processStripeWebhookEvent(event, { supabase, stripe, email
             sendSubCancelled(profile.email, {
               userName: profile.full_name || profile.email.split("@")[0],
               renewalDate: endedAt,
-            }).catch(() => {});
+            }).catch(() => { });
           }
         }
         break;
@@ -795,7 +795,7 @@ export async function processStripeWebhookEvent(event, { supabase, stripe, email
             amount,
             paymentType: "subscription",
             invoiceId: stripeInvoiceId,
-          }).catch(() => {});
+          }).catch(() => { });
         }
         break;
       }
@@ -867,7 +867,7 @@ export async function processStripeWebhookEvent(event, { supabase, stripe, email
             userName: profile?.full_name || userEmail.split("@")[0],
             amount,
             invoiceId: stripeInvoiceId,
-          }).catch(() => {});
+          }).catch(() => { });
         }
         break;
       }
@@ -915,7 +915,7 @@ export async function processStripeWebhookEvent(event, { supabase, stripe, email
             userName: profile.full_name || profile.email.split("@")[0],
             amount,
             invoiceId: invoiceRef,
-          }).catch(() => {});
+          }).catch(() => { });
         }
         break;
       }
@@ -1028,7 +1028,7 @@ export async function processStripeWebhookEvent(event, { supabase, stripe, email
               userName: profile.full_name || profile.email.split("@")[0],
               amount: refundedAmount,
               paymentId: existingPayment.stripe_invoice_id || existingPayment.id,
-            }).catch(() => {});
+            }).catch(() => { });
           }
         }
         break;

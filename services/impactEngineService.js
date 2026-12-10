@@ -108,10 +108,10 @@ async function recomputeFallbackTotals(supabase, userId, periodMonth) {
   const totalPoints = Math.min(
     MONTHLY_TOTAL_CAP,
     sums.donation_points +
-      sums.recurring_points +
-      sums.volunteering_points +
-      sums.referral_points +
-      sums.sharing_points
+    sums.recurring_points +
+    sums.volunteering_points +
+    sums.referral_points +
+    sums.sharing_points
   );
   const clampedAllTime = Math.max(0, allTimeTotal);
 

@@ -14,13 +14,13 @@ export const SubscriptionContext = createContext({
   status: "inactive",
   loading: true,
   error: null,
-  subscribe: async () => {},
-  donate: async () => {},
-  cancel: async () => {},
-  reactivate: async () => {},
-  openPortal: async () => {},
-  update: async () => {},
-  refresh: async () => {},
+  subscribe: async () => { },
+  donate: async () => { },
+  cancel: async () => { },
+  reactivate: async () => { },
+  openPortal: async () => { },
+  update: async () => { },
+  refresh: async () => { },
 });
 
 export function SubscriptionProvider({ children }) {
@@ -305,7 +305,7 @@ export function SubscriptionProvider({ children }) {
           return;
         }
       }
-      
+
       const data = await apiUpdateSubscription(user.id, updates);
       setSubscription(data);
       return data;
