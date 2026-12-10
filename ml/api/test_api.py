@@ -498,5 +498,58 @@ class TestFastAPIHardenedSuite(unittest.TestCase):
         self.assertEqual(data["model"]["model_type"], "RandomForestClassifier")
         self.assertEqual(data["model"]["n_features"], 56)
 
+    def test_21_optional_api_key_authentication(self):
+        """21. Verify X-ML-API-Key enforcement when ML_API_KEY is configured."""
+        from ml.api.config import settings
+        orig_key = settings.ML_API_KEY
+        payload = {
+            "campaign_id": "CAMP_AUTH_KEY",
+            "title": "API Key Auth Check",
+            "description": "Testing optional shared secret enforcement between Vercel and FastAPI.",
+            "goal": 2500.0,
+            "category": "Medical",
+            "country": "US",
+            "launch_date": "2026-09-01T10:00:00Z"
+        }
+        try:
+            settings.ML_API_KEY = "unit-test-shared-secret"
+            unauth = self.client.post("/predict/viability", json=payload)
+            self.assertEqual(unauth.status_code, 401)
+
+            wrong = self.client.post("/predict/viability", json=payload, headers={"X-ML-API-Key": "wrong-secret"})
+            self.assertEqual(wrong.status_code, 401)
+
+            ok = self.client.post("/predict/viability", json=payload, headers={"X-ML-API-Key": "unit-test-shared-secret"})
+            self.assertEqual(ok.status_code, 200)
+        finally:
+            settings.ML_API_KEY = orig_key
+
+    def test_22_production_fail_closed_without_api_key(self):
+        """22. Verify production mode fails closed (HTTP 503) when ML_API_KEY is missing."""
+        import os
+        from ml.api.config import settings
+        orig_key = settings.ML_API_KEY
+        orig_env = os.environ.get("ENVIRONMENT")
+        payload = {
+            "campaign_id": "CAMP_PROD_FAIL_CLOSED",
+            "title": "Production Fail-Closed Check",
+            "description": "Testing fail-closed requirement in production without ML_API_KEY.",
+            "goal": 2500.0,
+            "category": "Medical",
+            "country": "US",
+            "launch_date": "2026-09-01T10:00:00Z"
+        }
+        try:
+            settings.ML_API_KEY = ""
+            os.environ["ENVIRONMENT"] = "production"
+            resp = self.client.post("/predict/viability", json=payload)
+            self.assertEqual(resp.status_code, 503)
+        finally:
+            settings.ML_API_KEY = orig_key
+            if orig_env is None:
+                os.environ.pop("ENVIRONMENT", None)
+            else:
+                os.environ["ENVIRONMENT"] = orig_env
+
 if __name__ == "__main__":
     unittest.main()

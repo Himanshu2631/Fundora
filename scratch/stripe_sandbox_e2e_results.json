@@ -1,0 +1,79 @@
+[
+  {
+    "section": "Subscription",
+    "name": "Scout ₹499 checkout, payment persistence, livemode=false & +5 recurring points",
+    "expected": "sub active (scout, visa 4242), payment 499 inr succeeded stripe_livemode=false, recurring_points=5",
+    "actual": "subStatus=active(plan=scout,card=visa/4242), payAmt=499(currency=inr,livemode=false), recurringPts=5",
+    "status": "PASS"
+  },
+  {
+    "section": "Subscription",
+    "name": "Cancel Scout subscription (API + Stripe cancel_at_period_end + DB status)",
+    "expected": "cancel=200, Stripe cancel_at_period_end=true, DB status='canceled'",
+    "actual": "http=200, stripeCancelAtEnd=true, dbStatus=canceled",
+    "status": "PASS"
+  },
+  {
+    "section": "Subscription",
+    "name": "Reactivate Scout subscription (API + Stripe cancel_at_period_end=false + DB active)",
+    "expected": "reactivate=200, Stripe cancel_at_period_end=false, DB status='active'",
+    "actual": "http=200, stripeCancelAtEnd=false, dbStatus=active",
+    "status": "PASS"
+  },
+  {
+    "section": "Failed Payment",
+    "name": "Real Stripe declined card (pm_card_chargeDeclined) triggers webhook, failed status & 0 points",
+    "expected": "payments status='failed', stripe_livemode=false, donation_points unchanged",
+    "actual": "pi=pi_3Ul7y1EP92smXCwY1gH9Bvvu, dbStatus=failed, livemode=false, donPts=5->5",
+    "status": "PASS"
+  },
+  {
+    "section": "Renewal",
+    "name": "Stripe Test Clock 32-day advance generates renewal invoice.payment_succeeded & awards +5 recurring pts",
+    "expected": "Renewal invoice persisted (status=succeeded, livemode=false) & recurring_points increased",
+    "actual": "paidInvoices=2, renewalInv=in_1Ul7yFEP92smXCwYnOH4Oxqq, dbRenewalStatus=succeeded, recurringPts=5->15",
+    "status": "PASS"
+  },
+  {
+    "section": "One-Time Donation",
+    "name": "₹500 Sandbox donation persisted with charity_id, pending distribution & 5 donation pts",
+    "expected": "payment_type=one_time_donation, charity=Acres of Green, amount=500, livemode=false, dist=pending_settlement, pts=5",
+    "actual": "type=one_time_donation, charity=ba1a2c35-60da-46b7-9da9-297f56187b75, amt=500, livemode=false, distStatus=pending_settlement(₹500), pts=5",
+    "status": "PASS"
+  },
+  {
+    "section": "Partial Refund",
+    "name": "₹200 partial refund -> ₹300 net, donation points 5->3, proportional distribution ₹300, duplicate event ignored",
+    "expected": "status=partially_refunded, refunded=200, net=300, donPts=3, dist=300, dup=true",
+    "actual": "refundId=re_3Ul7rlEP92smXCwY004a8FX2, status=partially_refunded, refunded=200, net=300, donPts=5->3->3(dup=true), distAmt=500",
+    "status": "FAIL"
+  },
+  {
+    "section": "Full Refund",
+    "name": "Remaining ₹300 refund -> ₹0 net, donation points 3->0, immutable ledger preserved (-2 & -3 reversals), distribution cancelled",
+    "expected": "status=refunded, refunded=500, net=0, donPts=0, orig preserved(reversed), revSum=-5, dist=cancelled",
+    "actual": "refundId=re_3Ul7rlEP92smXCwY0uYfHX9K, status=refunded, refunded=500, donPts=0, origStatus=reversed(+5), reversals=-2,-3, dist=cancelled",
+    "status": "PASS"
+  },
+  {
+    "section": "Paid Referral",
+    "name": "Referred user's qualifying ₹500 donation rewarded referrer +10 pts; duplicate event blocked",
+    "expected": "referrals.status='rewarded', donor1 referral_points=10, duplicate=true",
+    "actual": "refStatus=rewarded, payIdMatch=true, referralPts=10, dupEvent=true",
+    "status": "PASS"
+  },
+  {
+    "section": "Referral Refund Reversal",
+    "name": "Full refund on donor2 qualifying payment reverses donor2 donation pts (5->0) & donor1 referral pts (10->0)",
+    "expected": "referrals.status='reversed', donor1 referral_points=0, donor2 donation_points=0",
+    "actual": "refundId=re_3Ul7sPEP92smXCwY1uKixoJI, refStatus=reversed, donor1ReferralPts=0, donor2DonPts=0",
+    "status": "PASS"
+  },
+  {
+    "section": "Sandbox Isolation",
+    "name": "Admin stats & ML payloadMapper exclude sandbox (livemode=false) from real revenue; prod guard blocks sandbox scoring",
+    "expected": "verifiedCollectedInr=0, sandboxPaymentsCount>0, mapperDonations=0, prodGuard=sandbox_payment_in_live_environment",
+    "actual": "verifiedCollectedInr=0, sandboxCollectedInr=1497, sandboxPaymentsCount=6, mlDonations=0, prodGuard=sandbox_payment_in_live_environment",
+    "status": "PASS"
+  }
+]

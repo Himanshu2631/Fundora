@@ -22,6 +22,8 @@ import { useSubscription, PLAN_LABELS } from "@/hooks/useSubscription";
 import { useImpactScores } from "@/hooks/useImpactScores";
 import { useCharities } from "@/hooks/useCharities";
 import { useLeaderboard } from "@/hooks/useLeaderboard";
+import { getUserPayments } from "@/services/subscriptionService";
+import { getNetPaymentAmount, isMockPaymentRecord } from "@/lib/payments";
 import SubscriptionWidget from "@/features/subscriptions/SubscriptionWidget";
 import {
   Trophy,
@@ -115,9 +117,26 @@ export default function DashboardOverview() {
   const [activeTab, setActiveTab] = useState("overview");
   const { user: authUser, profile } = useAuth();
   const { subscription, status } = useSubscription();
+  const [userPayments, setUserPayments] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    if (!authUser?.id) {
+      setUserPayments([]);
+      return;
+    }
+    getUserPayments(authUser.id)
+      .then((rows) => {
+        if (active) setUserPayments(rows || []);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [authUser?.id]);
 
   // Data integration via custom hooks
-  let { impactScores: scores, totalImpactScore, loading: scoresLoading, error: scoresError } = useImpactScores();
+  let { impactScores: scores, summary, monthlyTotal, totalImpactScore, loading: scoresLoading, error: scoresError } = useImpactScores();
   let { allocations, loading: charitiesLoading, error: charitiesError } = useCharities();
   let { leaderboard, rank: leaderboardRank, loading: leaderboardLoading, error: leaderboardError } = useLeaderboard();
 
@@ -143,22 +162,12 @@ export default function DashboardOverview() {
   const monthlyContribution = PLAN_PRICES[subscription?.plan_type] ?? 0;
   const hasActivePlan = status === "active" || status === "cancelled";
 
-  // Calculate user total score from recorded impact score events in Supabase
-  const totalScorePoints = totalImpactScore !== undefined ? totalImpactScore : (scores ? scores.reduce((sum, s) => sum + (parseInt(s.score, 10) || 0), 0) : 0);
-  const averageScoreVal = scores && scores.length > 0 ? (totalScorePoints / scores.length).toFixed(1) : "0.0";
-
-  // Giving score composite calculations
-  const tierBasePoints = subscription?.plan_type === "scout"
-    ? 100
-    : subscription?.plan_type === "advocate"
-      ? 250
-      : subscription?.plan_type === "builder"
-        ? 1000
-        : 0;
-
-  const streakMultiplier = 5; // static streak tracking
-  const streakBonus = streakMultiplier * 5; // 25 bonus points
-  const dynamicGivingScore = tierBasePoints + totalScorePoints + streakBonus;
+  // Verified Impact Score values strictly from trusted backend engine (monthly /100 and all-time net ledger)
+  const monthlyCap = summary?.monthlyCap ?? 100;
+  const totalScorePoints = summary?.monthlyTotal ?? monthlyTotal ?? 0;
+  const allTimeScorePoints = summary?.allTimeTotal ?? totalImpactScore ?? 0;
+  const averageScoreVal = scores && scores.length > 0 ? (allTimeScorePoints / scores.length).toFixed(1) : "0.0";
+  const dynamicGivingScore = totalScorePoints;
 
   // Active allocations summary
   const totalAllocatedVal = allocations ? allocations.reduce((sum, item) => sum + item.contribution_percentage, 0) : 0;
@@ -195,19 +204,31 @@ export default function DashboardOverview() {
     joinedDate: authUser?.created_at
       ? `Joined ${new Date(authUser.created_at).toLocaleDateString(undefined, { month: "short", year: "numeric" })}`
       : "Joined Jun 2026",
-    score: dynamicGivingScore,
-    streak: streakMultiplier,
+    score: allTimeScorePoints,
+    monthlyScore: totalScorePoints,
     rank: leaderboardRank,
     monthlyContribution,
   };
 
-  const receipts = [
-    { id: "TXN-8840", date: "Jun 15, 2026", amount: "₹1,299.00", charity: "Apex Water Initiative", status: "Audited", docUrl: "#" },
-    { id: "TXN-7412", date: "May 15, 2026", amount: "₹1,299.00", charity: "Apex Water Initiative", status: "Audited", docUrl: "#" },
-    { id: "TXN-6395", date: "Apr 15, 2026", amount: "₹1,299.00", charity: "Acres of Green", status: "Audited", docUrl: "#" },
-    { id: "TXN-5211", date: "Mar 15, 2026", amount: "₹1,299.00", charity: "Acres of Green", status: "Audited", docUrl: "#" },
-    { id: "TXN-4019", date: "Feb 15, 2026", amount: "₹1,299.00", charity: "Empower Global Edu", status: "Audited", docUrl: "#" },
-  ];
+  const receipts = useMemo(() => {
+    return (userPayments || []).map((p) => {
+      const isMock = isMockPaymentRecord(p);
+      return {
+        id: p.stripe_invoice_id || p.id.substring(0, 12),
+        date: new Date(p.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }),
+        amount: `₹${getNetPaymentAmount(p).toLocaleString("en-IN")}`,
+        charity: p.description || (p.payment_type === "one_time_donation" ? "One-Time Donation" : "Subscription Contribution"),
+        status: isMock
+          ? "Mock Test"
+          : p.status === "succeeded"
+            ? "Verified Paid"
+            : p.status === "partially_refunded"
+              ? "Partially Refunded"
+              : p.status,
+        docUrl: p.hosted_invoice_url || `/dashboard/billing/invoice?payment_id=${p.stripe_invoice_id || p.id}`,
+      };
+    });
+  }, [userPayments]);
 
   const hasAllocations = allocations && allocations.length > 0;
 
@@ -238,18 +259,16 @@ export default function DashboardOverview() {
       color: "text-purple-400",
     },
     {
-      label: "Current Impact Score",
-      value: hasAllocations
-        ? `${dynamicGivingScore} pts`
-        : "Awaiting charity selection",
-      desc: hasAllocations ? `Rank ${displayUser.rank} overall` : "Score generation pending",
+      label: "Monthly Impact Score",
+      value: `${totalScorePoints} / ${monthlyCap} pts`,
+      desc: `All-Time: ${allTimeScorePoints} pts · Rank ${displayUser.rank}`,
       icon: Trophy,
       color: "text-accent",
     },
     {
-      label: "Giving Streak",
-      value: `${streakMultiplier} Weeks Active`,
-      desc: "+25 bonus impact points maintained",
+      label: "Active Scoring Period",
+      value: summary?.periodMonth || "Current Month",
+      desc: "Asia/Kolkata · Verified ledger total",
       icon: Flame,
       color: "text-amber-400",
     },
@@ -331,24 +350,22 @@ export default function DashboardOverview() {
                   </div>
                 </div>
 
-                {/* Score Progress bar */}
+                {/* Monthly Impact Score Progress bar */}
                 <div className="space-y-3 bg-[#05110D]/40 border border-border/10 p-5 rounded-2xl">
                   <div className="flex justify-between items-center text-xs">
-                    <span className="font-bold text-foreground">Weekly Score Logging Progress</span>
-                    <span className="font-extrabold text-accent">{scores?.length || 0} / 5 Logged</span>
+                    <span className="font-bold text-foreground">Monthly Impact Score Progress</span>
+                    <span className="font-extrabold text-accent">{totalScorePoints} / {monthlyCap} pts</span>
                   </div>
                   <div className="w-full h-3 bg-[#05110D] border border-border/20 rounded-full overflow-hidden">
                     <motion.div
                       initial={{ width: 0 }}
-                      animate={{ width: `${Math.min(((scores?.length || 0) / 5) * 100, 100)}%` }}
+                      animate={{ width: `${Math.min((totalScorePoints / monthlyCap) * 100, 100)}%` }}
                       transition={{ type: "spring", stiffness: 60, damping: 15, delay: 0.15 }}
                       className="h-full bg-gradient-to-r from-emerald-600 to-accent"
                     />
                   </div>
                   <p className="text-[10px] text-muted-foreground flex items-center gap-1.5 leading-none">
-                    {scores?.length === 5
-                      ? "✓ All weekly scores logged! Maximum score multiplier active."
-                      : `Log ${5 - (scores?.length || 0)} more impact score${5 - (scores?.length || 0) > 1 ? "s" : ""} to maximize weekly community standing.`}
+                    Verified monthly cap across donations, recurring billing, volunteering, referrals &amp; sharing.
                   </p>
                 </div>
               </div>
@@ -366,11 +383,11 @@ export default function DashboardOverview() {
                     </span>
                     <span className="text-[9px] text-[#8a9690] font-semibold block mt-1">
                       {subscription?.plan_type === "builder"
-                        ? "10x Impact Score multiplier active"
+                        ? "Legacy Builder tier active"
                         : subscription?.plan_type === "advocate"
-                          ? "3x Impact Score multiplier active"
+                          ? "Global Advocate tier active"
                           : subscription?.plan_type === "scout"
-                            ? "Base Impact Score active"
+                            ? "Eco Scout tier active"
                             : "No active giving plan"}
                     </span>
                   </div>
@@ -401,13 +418,13 @@ export default function DashboardOverview() {
                 <div className="bg-[#05110D]/50 border border-border/20 p-4.5 rounded-2xl flex items-center justify-between group hover:border-accent/40 hover:bg-[#071611]/70 transition-all duration-300">
                   <div>
                     <span className="text-[8px] font-extrabold uppercase tracking-widest text-muted-foreground block mb-1">
-                      Your Total Score
+                      All-Time Impact Score
                     </span>
                     <span className="text-xl font-extrabold text-white font-heading block">
                       <AnimatedCounter value={displayUser.score} /> <span className="text-xs text-muted-foreground font-normal">pts</span>
                     </span>
                     <span className="text-[9px] text-accent font-semibold block mt-1">
-                      +{displayUser.streak * 5}wk logging streak active
+                      {totalScorePoints} / {monthlyCap} pts this month
                     </span>
                   </div>
                   <div className="w-11 h-11 flex items-center justify-center bg-[#05110D] border border-border/30 rounded-xl text-accent group-hover:scale-105 transition-transform shadow-inner">
@@ -1127,7 +1144,13 @@ export default function DashboardOverview() {
                 </CardHeader>
                 <Table>
                   <TableBody>
-                    {receipts.slice(0, 3).map((txn) => (
+                    {receipts.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={2} className="text-center py-8 text-xs text-muted-foreground">
+                          No verified payments recorded yet. Subscribe or make a one-time donation to generate receipts.
+                        </TableCell>
+                      </TableRow>
+                    ) : receipts.slice(0, 3).map((txn) => (
                       <TableRow key={txn.id}>
                         <TableCell className="font-semibold py-4">
                           <span className="block text-foreground text-sm font-bold">{txn.charity}</span>
@@ -1138,8 +1161,8 @@ export default function DashboardOverview() {
                         <TableCell className="font-bold text-sm text-right pr-6">
                           <div className="flex items-center justify-end gap-3.5">
                             <span>{txn.amount}</span>
-                            <Badge variant="success">{txn.status}</Badge>
-                            <Link href="/dashboard/billing" className="text-muted-foreground hover:text-foreground">
+                            <Badge variant={txn.status === "Verified Paid" ? "success" : "outline"}>{txn.status}</Badge>
+                            <Link href={txn.docUrl} className="text-muted-foreground hover:text-foreground">
                               <ExternalLink className="w-3.5 h-3.5" />
                             </Link>
                           </div>
@@ -1234,20 +1257,26 @@ export default function DashboardOverview() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {receipts.map((txn) => (
+                  {receipts.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center py-10 text-xs text-muted-foreground">
+                        No verified payment receipts found for your account yet.
+                      </TableCell>
+                    </TableRow>
+                  ) : receipts.map((txn) => (
                     <TableRow key={txn.id}>
                       <TableCell className="font-mono text-muted-foreground pl-6">{txn.id}</TableCell>
                       <TableCell>{txn.date}</TableCell>
                       <TableCell className="font-bold text-foreground">{txn.charity}</TableCell>
                       <TableCell className="font-bold text-foreground text-sm">{txn.amount}</TableCell>
                       <TableCell>
-                        <Badge variant="success" className="gap-1">
+                        <Badge variant={txn.status === "Verified Paid" ? "success" : "outline"} className="gap-1">
                           <Check className="w-3 h-3" /> {txn.status}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right pr-6">
-                        <Link href="/dashboard/billing" className="inline-flex items-center gap-1 text-accent font-bold uppercase tracking-wider text-[10px] hover:underline">
-                          View Certificate <ExternalLink className="w-3 h-3" />
+                        <Link href={txn.docUrl} className="inline-flex items-center gap-1 text-accent font-bold uppercase tracking-wider text-[10px] hover:underline">
+                          View Receipt <ExternalLink className="w-3 h-3" />
                         </Link>
                       </TableCell>
                     </TableRow>

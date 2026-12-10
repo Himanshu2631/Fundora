@@ -127,8 +127,9 @@ function formatAssessmentType(type) {
  * @param {string} props.charityId - Campaign / charity UUID.
  * @param {string} [props.createdAt] - Campaign launch timestamp.
  * @param {boolean} [props.compact=false] - Compact rendering mode for card summaries.
+ * @param {Object} [props.charity] - Factual charity database record.
  */
-export default function EarlyViabilitySection({ charityId, createdAt, compact = false }) {
+export default function EarlyViabilitySection({ charityId, createdAt, compact = false, charity = null }) {
   const [assessment, setAssessment] = useState(null);
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -318,33 +319,162 @@ export default function EarlyViabilitySection({ charityId, createdAt, compact = 
     return String(b.id || "").localeCompare(String(a.id || ""));
   })[0] : null);
 
-  const latestAssessmentId = latestAssessmentRecord?.id || null;
+  // ─── Research Gating Boundary ─────────────────────────────────────────────
+  const isAdmin = Boolean(assessment.is_admin);
+  const isResearchRestricted = assessment.status === "research_restricted" || !isAdmin;
 
-  // Compact rendering (for card badges/pills)
+  // ─── Public Non-Admin View (NO SCORES, PROBABILITIES, OR RISK LABELS) ──────
+  if (isResearchRestricted) {
+    if (compact) {
+      // In compact mode, omit all experimental model badges and scores
+      return null;
+    }
+
+    return (
+      <div className="bg-secondary/15 border border-border/40 p-4 rounded-xl space-y-3.5">
+        {/* Header */}
+        <div className="flex items-start justify-between gap-2 border-b border-border/30 pb-2.5">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-1.5">
+              <Activity className="w-3.5 h-3.5 text-accent" />
+              <h4 className="text-xs font-bold text-foreground font-heading tracking-tight">
+                Community Telemetry & Support
+              </h4>
+            </div>
+            <p className="text-[10px] text-muted-foreground">
+              Evaluated across active subscriber giving cycles and platform telemetry.
+            </p>
+          </div>
+
+          <Badge
+            variant="outline"
+            className="text-[9px] py-0.5 px-2 font-bold uppercase tracking-wider border shrink-0 bg-secondary/30 text-muted-foreground border-border/40 inline-flex items-center gap-1"
+          >
+            <ShieldCheck className="w-3 h-3 text-accent" />
+            <span>Standard Allocation</span>
+          </Badge>
+        </div>
+
+        {/* Informational Notice */}
+        <div className="p-3 bg-secondary/20 rounded-lg border border-border/30 flex items-start gap-2.5 text-muted-foreground text-[10.5px]">
+          <Info className="w-3.5 h-3.5 shrink-0 text-accent mt-0.5" />
+          <p className="leading-relaxed">
+            {assessment.message ||
+              "Early machine-learning viability forecasts are restricted to administrative research. Public community support metrics are evaluated across active monthly billing cycles."}
+          </p>
+        </div>
+
+        {/* Factual Database Fields Grid (Render only fields present in database) */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          {charity?.category && (
+            <div className="bg-background/60 p-2.5 rounded-lg border border-border/40 space-y-0.5">
+              <span className="text-[9px] uppercase font-bold text-muted-foreground block">Category</span>
+              <span className="text-xs font-bold text-foreground">{charity.category}</span>
+            </div>
+          )}
+
+          {(charity?.created_at || createdAt) && (
+            <div className="bg-background/60 p-2.5 rounded-lg border border-border/40 space-y-0.5">
+              <span className="text-[9px] uppercase font-bold text-muted-foreground block">Launched</span>
+              <span className="text-xs font-medium text-foreground">
+                {formatTimestamp(charity?.created_at || createdAt)}
+              </span>
+            </div>
+          )}
+
+          {charity?.auditor_score != null && (
+            <div className="bg-background/60 p-2.5 rounded-lg border border-border/40 space-y-0.5">
+              <span className="text-[9px] uppercase font-bold text-muted-foreground block">Auditor Rating</span>
+              <span className="text-xs font-bold text-emerald-400">{charity.auditor_score}</span>
+            </div>
+          )}
+
+          {charity?.spending_ratio != null && (
+            <div className="bg-background/60 p-2.5 rounded-lg border border-border/40 space-y-0.5">
+              <span className="text-[9px] uppercase font-bold text-muted-foreground block">Program Ratio</span>
+              <span className="text-xs font-bold text-foreground">{charity.spending_ratio}%</span>
+            </div>
+          )}
+        </div>
+
+        {/* Chronological History (Strictly allowlisted non-admin records: no scores) */}
+        {history.length > 0 && (
+          <div className="pt-2 border-t border-border/20 space-y-2">
+            <button
+              type="button"
+              onClick={() => setShowHistory((prev) => !prev)}
+              aria-expanded={showHistory}
+              className="flex items-center gap-1.5 text-xs font-bold text-foreground font-heading hover:text-accent transition-colors focus:outline-none"
+            >
+              <History className="w-3.5 h-3.5 text-accent" />
+              <span>Platform Telemetry History</span>
+              <Badge variant="outline" className="text-[8px] py-0 px-1.5 bg-secondary/30 text-muted-foreground border-border/40 font-mono">
+                {history.length}
+              </Badge>
+              {showHistory ? <ChevronUp className="w-3 h-3 text-muted-foreground ml-1" /> : <ChevronDown className="w-3 h-3 text-muted-foreground ml-1" />}
+            </button>
+
+            {showHistory && (
+              <div className="space-y-1.5">
+                {history.map((rec, i) => (
+                  <div
+                    key={rec.id || `hist-${i}`}
+                    className="p-2 rounded-lg bg-background/50 border border-border/30 flex items-center justify-between text-[10px]"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <Calendar className="w-3 h-3 text-muted-foreground/70" />
+                      <span className="font-mono text-muted-foreground">{formatTimestamp(rec.created_at)}</span>
+                    </div>
+                    <Badge variant="outline" className="text-[8px] py-0 px-1.5 bg-secondary/20 text-muted-foreground border-border/30">
+                      Research Restricted
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ─── Admin Research View ───────────────────────────────────────────────────
+  // Compact rendering for admin
   if (compact) {
     return (
       <Badge
         variant="outline"
-        className={`text-[8.5px] py-0.5 px-2 font-semibold border ${riskMeta.badge} inline-flex items-center gap-1`}
-        title={`Early Viability Score: ${viabilityScore}/100 (${riskMeta.label})`}
+        className="text-[8.5px] py-0.5 px-2 font-semibold border bg-amber-500/10 text-amber-400 border-amber-500/20 inline-flex items-center gap-1"
+        title={`Experimental Research Benchmark (GoFundMe Reference Model): ${viabilityScore}/100`}
       >
-        <span className={`w-1.5 h-1.5 rounded-full ${riskMeta.dot}`} />
-        <span>Viability: {viabilityScore}/100</span>
+        <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+        <span>Research: {viabilityScore}/100</span>
         <span className="opacity-75">• {riskMeta.label}</span>
       </Badge>
     );
   }
 
-  // Full section rendering with transparency disclosure and assessment history
+  // Full section rendering for admin
   return (
     <div className="bg-secondary/15 border border-border/50 p-4 rounded-xl space-y-3.5">
+      {/* Prominent Amber Research Warning Banner */}
+      <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl space-y-1 text-amber-300">
+        <div className="flex items-center gap-2 text-xs font-bold font-heading">
+          <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+          <span>External Crowdfunding Viability Benchmark (GoFundMe Reference)</span>
+        </div>
+        <p className="text-[10px] text-amber-200/90 leading-relaxed">
+          Notice: This metric is an experimental research benchmark generated by a Random Forest model trained on GoFundMe (MDCC) crowdfunding campaigns. It is NOT validated for Fundora&apos;s recurring-subscription or allocation model and is strictly restricted to administrative research analysis.
+        </p>
+      </div>
+
       {/* Header */}
       <div className="flex items-start justify-between gap-2 border-b border-border/30 pb-2.5">
         <div className="space-y-0.5">
           <div className="flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-accent" />
             <h4 className="text-xs font-bold text-foreground font-heading tracking-tight">
-              Early Funding Viability
+              Early Funding Viability (Admin Research)
             </h4>
           </div>
           <p className="text-[10px] text-muted-foreground">
@@ -456,6 +586,53 @@ export default function EarlyViabilitySection({ charityId, createdAt, compact = 
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {/* ─── Attribution Audit Card (Admin View Only) ────────────────────────── */}
+      {assessment.attribution_audit && (
+        <div className="bg-background/60 p-3 rounded-lg border border-border/40 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+              <ShieldCheck className="w-3.5 h-3.5 text-accent" />
+              Financial Attribution Audit
+            </span>
+            <Badge variant="outline" className="text-[8px] py-0 px-1.5 uppercase font-mono bg-accent/10 text-accent border-accent/20">
+              {assessment.attribution_audit.status || assessment.attribution_audit.audit_status || "verified"}
+            </Badge>
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-[10px]">
+            <div>
+              <span className="text-[8.5px] text-muted-foreground block">Attributed Revenue</span>
+              <span className="font-bold text-foreground font-mono">
+                {assessment.attribution_audit.currency || "USD"}{" "}
+                {Number(
+                  assessment.attribution_audit.total_verified_allocated_amount ??
+                    assessment.attribution_audit.attributed_early_donations ??
+                    0
+                ).toFixed(2)}
+              </span>
+            </div>
+            <div>
+              <span className="text-[8.5px] text-muted-foreground block">Verified Payments</span>
+              <span className="font-bold text-foreground font-mono">
+                {assessment.attribution_audit.deduped_succeeded_payments_count ??
+                  assessment.attribution_audit.verified_payments_count ??
+                  0}
+              </span>
+            </div>
+            <div>
+              <span className="text-[8.5px] text-muted-foreground block">Allocations</span>
+              <span className="font-bold text-foreground font-mono">
+                {assessment.attribution_audit.selections_48h_count ??
+                  assessment.attribution_audit.charity_selections_count ??
+                  0}
+              </span>
+            </div>
+          </div>
+          <p className="text-[8.5px] text-muted-foreground/80 italic pt-1 border-t border-border/20">
+            Derived strictly from verified payment and allocation records. Subscriber preferences are not described as completed donations or cash transfers.
+          </p>
         </div>
       )}
 

@@ -1,20 +1,24 @@
 import { NextResponse } from "next/server";
 import { createServer } from "@/lib/supabase-server";
-import { stripe, isStripeMock } from "@/lib/stripe";
+import { createAdminClient } from "@/lib/supabase-admin";
+import { stripe, isStripeMock, isStripeConfigured } from "@/lib/stripe";
+import { sendSubscriptionReactivatedEmail } from "@/lib/email";
+import { PLAN_LABELS } from "@/lib/plans";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req) {
+export async function POST() {
   try {
-    // 1. Authenticate user
     const supabase = await createServer();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
 
     if (authError || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // 2. Retrieve user subscription
     const { data: subscription, error: subError } = await supabase
       .from("subscriptions")
       .select("*")
@@ -31,38 +35,64 @@ export async function POST(req) {
       return NextResponse.json({ error: "Subscription is not cancelled" }, { status: 400 });
     }
 
-    // 3. Mock logic
-    if (isStripeMock || !subscription.stripe_subscription_id) {
-      console.log(`[Stripe Mock] Directly reactivating subscription in database for user: ${user.id}`);
-      
-      const { error: reactivateError } = await supabase
-        .from("subscriptions")
-        .update({ status: "active" })
-        .eq("id", subscription.id);
+    const adminDb = await createAdminClient();
+    const { data: profile } = await adminDb
+      .from("profiles")
+      .select("email, full_name")
+      .eq("id", user.id)
+      .maybeSingle();
 
-      if (reactivateError) {
-        throw reactivateError;
+    const notifyReactivate = () => {
+      const targetEmail = profile?.email || user.email;
+      if (targetEmail) {
+        sendSubscriptionReactivatedEmail(targetEmail, {
+          userName: profile?.full_name || targetEmail.split("@")[0],
+          planName: PLAN_LABELS[subscription.plan_type] || "Giving Plan",
+        }).catch((err) => console.error("Failed sending reactivation email:", err));
       }
+    };
 
-      return NextResponse.json({ success: true, message: "Mock subscription reactivated successfully." });
+    if (isStripeMock || (!isStripeConfigured && (!subscription.stripe_subscription_id || subscription.stripe_subscription_id.startsWith("mock-")))) {
+      if (!isStripeMock && !isStripeConfigured) {
+        return NextResponse.json({ error: "Stripe billing is not configured on the server." }, { status: 503 });
+      }
+      const renewalDate = new Date();
+      renewalDate.setMonth(renewalDate.getMonth() + 1);
+      const nextRenewal =
+        subscription.renewal_date && new Date(subscription.renewal_date) > new Date()
+          ? subscription.renewal_date
+          : renewalDate.toISOString();
+
+      const { error: reactivateError } = await adminDb
+        .from("subscriptions")
+        .update({ status: "active", renewal_date: nextRenewal })
+        .eq("id", subscription.id)
+        .eq("user_id", user.id);
+
+      if (reactivateError) throw reactivateError;
+      notifyReactivate();
+      return NextResponse.json({ success: true, message: "Subscription reactivated successfully." });
     }
 
-    // 4. Real Stripe reactivation (cancel_at_period_end = false)
-    console.log(`[Stripe] Setting subscription ${subscription.stripe_subscription_id} to resume`);
+    if (!isStripeConfigured) {
+      return NextResponse.json({ error: "Stripe billing is not configured on the server." }, { status: 503 });
+    }
+
     await stripe.subscriptions.update(subscription.stripe_subscription_id, {
       cancel_at_period_end: false,
     });
 
-    // Update database status to active
-    const { error: dbError } = await supabase
+    const { error: dbError } = await adminDb
       .from("subscriptions")
       .update({ status: "active" })
-      .eq("id", subscription.id);
+      .eq("id", subscription.id)
+      .eq("user_id", user.id);
 
     if (dbError) {
       console.error("Failed to update database status after Stripe reactivate:", dbError);
     }
 
+    notifyReactivate();
     return NextResponse.json({ success: true, message: "Subscription reactivated successfully." });
   } catch (error) {
     console.error("Error in Stripe Reactivate Route:", error);

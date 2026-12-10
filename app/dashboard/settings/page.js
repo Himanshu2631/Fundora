@@ -183,9 +183,16 @@ export default function SettingsPage() {
       setNotifSuccess(true);
       setTimeout(() => setNotifSuccess(false), 4000);
     } catch (err) {
+      if (String(err?.message || "").includes("column") || err?.code === "PGRST204") {
+        try {
+          await updateProfile({ pref_system_updates: prefSystemUpdates });
+          setNotifSuccess(true);
+          setTimeout(() => setNotifSuccess(false), 4000);
+          return;
+        } catch {}
+      }
       console.error("Failed to update notification settings:", err);
     } finally {
-      notifLoading && setNotifLoading(false);
       setNotifLoading(false);
     }
   };

@@ -1,15 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import { useState, useEffect } from "react";
+import { motion } from "framer-motion";
+import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { LoadingState } from "@/components/ui/loading-state";
-import { useCharities } from "@/hooks/useCharities";
-import { createCharity, updateCharity, deleteCharity } from "@/services/charityService";
 import {
   Table,
   TableHeader,
@@ -46,8 +44,29 @@ const itemVariants = {
 const CATEGORIES = ["All", "Environment", "Clean Water", "Education", "Healthcare", "Housing", "Ocean"];
 
 export default function AdminCharitiesPage() {
-  const { charities, loading, error, refresh } = useCharities();
+  const [charities, setCharities] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [categoryFilter, setCategoryFilter] = useState("All");
+
+  const refresh = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const res = await fetch("/api/admin/charities", { cache: "no-store" });
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error || "Failed to load charities");
+      setCharities(payload.data || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    refresh();
+  }, []);
 
   // Form states
   const [isModalOpen, _setIsModalOpen] = useState(false);
@@ -64,6 +83,8 @@ export default function AdminCharitiesPage() {
     impact: "",
     auditor_score: "",
     spending_ratio: "",
+    verification_source: "Independent ESG Registry",
+    registration_number: "",
     featured: false,
     status: "Active",
   });
@@ -93,6 +114,8 @@ export default function AdminCharitiesPage() {
       impact: "",
       auditor_score: "",
       spending_ratio: "",
+      verification_source: "Independent ESG Registry",
+      registration_number: "",
       featured: false,
       status: "Active",
     });
@@ -111,6 +134,8 @@ export default function AdminCharitiesPage() {
       impact: charity.impact || "",
       auditor_score: charity.auditor_score || charity.auditorScore || "",
       spending_ratio: charity.spending_ratio || charity.spendingRatio || "",
+      verification_source: charity.verification_source || "Independent ESG Registry",
+      registration_number: charity.registration_number || "",
       featured: charity.featured === true || charity.featured === "true",
       status: charity.status || "Active",
     });
@@ -146,13 +171,19 @@ export default function AdminCharitiesPage() {
     setFormError("");
 
     try {
-      if (modalMode === "add") {
-        await createCharity(formData);
-      } else {
-        await updateCharity(selectedCharity.id, formData);
-      }
+      const endpoint =
+        modalMode === "add"
+          ? "/api/admin/charities"
+          : `/api/admin/charities/${selectedCharity.id}`;
+      const res = await fetch(endpoint, {
+        method: modalMode === "add" ? "POST" : "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      });
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error || "Failed to save charity");
       setIsModalOpen(false);
-      refresh();
+      await refresh();
     } catch (err) {
       console.error("Failed to save charity:", err);
       setFormError(err.message || "An error occurred while saving the charity.");
@@ -161,25 +192,47 @@ export default function AdminCharitiesPage() {
     }
   };
 
+  const handleApprove = async (charity) => {
+    try {
+      const res = await fetch(`/api/admin/charities/${charity.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "Active" }),
+      });
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error || "Failed to approve charity");
+      await refresh();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
   const handleToggleFeature = async (charity) => {
     try {
       const isFeatured = !(charity.featured === true || charity.featured === "true");
-      await updateCharity(charity.id, { featured: isFeatured });
-      refresh();
+      const res = await fetch(`/api/admin/charities/${charity.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ featured: isFeatured }),
+      });
+      if (!res.ok) throw new Error("Error toggling feature status.");
+      await refresh();
     } catch (err) {
       console.error("Failed to toggle feature status:", err);
-      alert("Error toggling feature status.");
+      setError("Error toggling feature status.");
     }
   };
 
   const handleDelete = async (charity) => {
     if (confirm(`Are you sure you want to remove the charity "${charity.name}"?`)) {
       try {
-        await deleteCharity(charity.id);
-        refresh();
+        const res = await fetch(`/api/admin/charities/${charity.id}`, { method: "DELETE" });
+        const payload = await res.json();
+        if (!res.ok) throw new Error(payload.error || "Error deleting charity.");
+        await refresh();
       } catch (err) {
         console.error("Failed to delete charity:", err);
-        alert(err.message || "Error deleting charity.");
+        setError(err.message || "Error deleting charity.");
       }
     }
   };
@@ -349,6 +402,16 @@ export default function AdminCharitiesPage() {
                       </TableCell>
                       <TableCell className="text-right pr-6">
                         <div className="flex items-center justify-end gap-1">
+                          {isPendingVetting && (
+                            <Button
+                              size="xs"
+                              variant="outline"
+                              onClick={() => handleApprove(charity)}
+                              className="h-7 text-[9px] border-emerald-500/30 text-emerald-400 mr-1"
+                            >
+                              Approve
+                            </Button>
+                          )}
                           <button
                             onClick={() => handleOpenDetails(charity)}
                             className="w-7 h-7 rounded-xl flex items-center justify-center text-[#8A9690] hover:text-white hover:bg-[#0D2B20] hover:scale-[1.05] active:scale-[0.95] transition-all duration-200"
@@ -488,6 +551,25 @@ export default function AdminCharitiesPage() {
             />
           </div>
 
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Input
+              name="verification_source"
+              label="Verification Authority"
+              value={formData.verification_source}
+              onChange={handleInputChange}
+              placeholder="e.g. Independent ESG Registry"
+              className="bg-[#0A1C16] border-[#162520]"
+            />
+            <Input
+              name="registration_number"
+              label="Registration / 80G Number"
+              value={formData.registration_number}
+              onChange={handleInputChange}
+              placeholder="e.g. NGO-IN-80G-2026"
+              className="bg-[#0A1C16] border-[#162520]"
+            />
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
             <div className="flex items-center gap-2 pt-2">
               <input
@@ -515,6 +597,7 @@ export default function AdminCharitiesPage() {
               >
                 <option value="Active" className="bg-[#070D0B]">Active</option>
                 <option value="Pending Vetting" className="bg-[#070D0B]">Pending Vetting</option>
+                <option value="Suspended" className="bg-[#070D0B]">Suspended</option>
               </select>
             </div>
           </div>

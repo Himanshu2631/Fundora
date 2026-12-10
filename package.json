@@ -30,6 +30,7 @@
     "@tailwindcss/postcss": "^4",
     "eslint": "^9",
     "eslint-config-next": "16.2.9",
+    "playwright": "^1.65.2",
     "tailwindcss": "^4"
   }
 }

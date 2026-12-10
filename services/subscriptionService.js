@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase";
+import { resolvePlanFromPriceId } from "@/lib/plans";
 
 /**
  * Fetch the current active subscription for a user.
@@ -200,14 +201,22 @@ export async function syncStripeSubscriptionToDatabase(userId, stripeSubId, pric
     console.error("Error fetching plan in sync:", planError);
   }
 
-  // Fallback mapping in case DB doesn't have it or contains a mismatch
-  let planType = plan?.plan_name;
+  // Fallback mapping via centralized plan definitions (supports STRIPE_PRICE_* env vars & symbolic IDs)
+  const resolved = resolvePlanFromPriceId(priceId);
+  let planType = plan?.plan_name || resolved?.planKey;
   if (!planType) {
     if (priceId.includes("scout")) planType = "scout";
     else if (priceId.includes("advocate")) planType = "advocate";
     else if (priceId.includes("builder")) planType = "builder";
     else planType = "scout";
   }
+
+  // Ensure stripe_price_id satisfies subscriptions_stripe_price_id_fkey referencing public.subscription_plans
+  const canonicalPriceId = plan
+    ? priceId
+    : resolved
+      ? `price_${resolved.planKey}_${resolved.billingCycle}`
+      : `price_${planType}_monthly`;
 
   let dbStatus = "active";
   if (status === "canceled" || status === "cancelled") {
@@ -261,7 +270,7 @@ export async function syncStripeSubscriptionToDatabase(userId, stripeSubId, pric
     renewal_date: renewalDate,
     stripe_subscription_id: stripeSubId,
     subscription_id: stripeSubId, // Required Field
-    stripe_price_id: priceId,
+    stripe_price_id: canonicalPriceId,
     customer_id: customerId, // Required Field
     card_brand: cardBrand,
     card_last4: cardLast4,

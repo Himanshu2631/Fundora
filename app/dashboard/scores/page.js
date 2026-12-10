@@ -1,802 +1,981 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
-import { Modal } from "@/components/ui/modal";
-import { useImpactScores, IMPACT_ACTIONS } from "@/hooks/useImpactScores";
-import { useAuth } from "@/hooks/useAuth";
+import { LoadingState } from "@/components/ui/loading-state";
+import { useImpactScores } from "@/hooks/useImpactScores";
 import { useLeaderboard } from "@/hooks/useLeaderboard";
+import { useCharities } from "@/hooks/useCharities";
 import {
   Trophy,
-  Flame,
+  Award,
   TrendingUp,
   Calendar,
-  PlusCircle,
-  Edit2,
-  Trash2,
-  AlertCircle,
-  CheckCircle2,
-  Sparkles,
-  Info,
-  ChevronRight,
-  Loader2,
-  Activity,
-  Award,
   Heart,
-  UserCheck,
-  Share2,
+  RefreshCw,
   Users,
-  Shield,
-  Zap,
-  PieChart
+  Share2,
+  UserPlus,
+  CheckCircle2,
+  Clock,
+  XCircle,
+  RotateCcw,
+  Copy,
+  Info,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
 } from "lucide-react";
 
-export default function ScoresPage() {
-  const { user } = useAuth();
-  let {
-    impactScores: scores,
-    totalImpactScore,
-    loading,
-    error,
-    awardActionPoints,
-    lastNotification,
-    recordImpactEvent,
-    updateImpactScore: updateScore,
-    deleteImpactScore: deleteScore
+const CATEGORY_ORDER = [
+  { key: "donation", icon: Heart, accentClass: "text-emerald-400", barClass: "bg-emerald-500" },
+  { key: "recurring_giving", icon: RefreshCw, accentClass: "text-sky-400", barClass: "bg-sky-500" },
+  { key: "volunteering", icon: Users, accentClass: "text-amber-400", barClass: "bg-amber-500" },
+  { key: "referral", icon: UserPlus, accentClass: "text-purple-400", barClass: "bg-purple-500" },
+  { key: "sharing", icon: Share2, accentClass: "text-accent", barClass: "bg-accent" },
+];
+
+export default function ImpactScoresDashboardPage() {
+  const {
+    summary,
+    scores: ledger,
+    loading: summaryLoading,
+    error: summaryError,
+    refreshImpactScores,
   } = useImpactScores();
-  scores = scores || [];
-  const { rank: leaderboardRank } = useLeaderboard();
+  const { charities } = useCharities();
 
-  const actionList = Object.values(IMPACT_ACTIONS || {});
+  // Leaderboard state
+  const [lbScope, setLbScope] = useState("monthly");
+  const [lbPage, setLbPage] = useState(1);
+  const {
+    leaderboard,
+    topThree,
+    currentUserEntry,
+    pagination,
+    loading: lbLoading,
+    error: lbError,
+    refreshLeaderboard,
+  } = useLeaderboard({ scope: lbScope, page: lbPage, pageSize: 10 });
 
-  // Form States
-  const [selectedAction, setSelectedAction] = useState(actionList[0]?.code || "donate_100");
-  const [scoreInput, setScoreInput] = useState(actionList[0]?.points || 10);
-  const [descriptionInput, setDescriptionInput] = useState(actionList[0]?.description || "Donated ₹100 to a cause");
-  const [dateInput, setDateInput] = useState("");
-  const [addLoading, setAddLoading] = useState(false);
-  const [addSuccess, setAddSuccess] = useState(false);
-  const [addError, setAddError] = useState(null);
+  // Active workflow tab
+  const [activeTab, setActiveTab] = useState("overview");
+  const [historyFilter, setHistoryFilter] = useState("all");
 
-  // Edit Modal States
-  const [editingScore, _setEditingScore] = useState(null);
-  const [editScoreValue, setEditScoreValue] = useState(10);
-  const [editScoreDate, setEditScoreDate] = useState("");
-  const [editDescription, setEditDescription] = useState("");
-  const [editLoading, setEditLoading] = useState(false);
-  const [editSuccess, setEditSuccess] = useState(false);
-  const [editError, setEditError] = useState(null);
-
-  // Delete Modal States
-  const [deletingScore, _setDeletingScore] = useState(null);
-  const [deleteLoading, setDeleteLoading] = useState(false);
+  // Volunteering state
+  const activeCharities = useMemo(
+    () => (charities || []).filter((c) => !c.status || c.status === "Active"),
+    [charities]
+  );
+  const [volCharityId, setVolCharityId] = useState("");
+  const [volDate, setVolDate] = useState(() => new Date().toISOString().split("T")[0]);
+  const [volHours, setVolHours] = useState("2");
+  const [volDescription, setVolDescription] = useState("");
+  const [volProofUrl, setVolProofUrl] = useState("");
+  const [volSubmitting, setVolSubmitting] = useState(false);
+  const [volNotice, setVolNotice] = useState(null);
 
   useEffect(() => {
-    if (!dateInput) {
-      setDateInput(new Date().toISOString().split("T")[0]);
+    if (!volCharityId && activeCharities.length > 0) {
+      setVolCharityId(activeCharities[0].id);
     }
-  }, [dateInput]);
+  }, [volCharityId, activeCharities]);
 
-  const handleActionChange = (code) => {
-    setSelectedAction(code);
-    const matched = actionList.find(a => a.code === code);
-    if (matched) {
-      setScoreInput(matched.points);
-      setDescriptionInput(matched.description);
+  // Referral state
+  const [referralData, setReferralData] = useState(null);
+  const [claimCode, setClaimCode] = useState("");
+  const [claimLoading, setClaimLoading] = useState(false);
+  const [claimNotice, setClaimNotice] = useState(null);
+  const [refCopied, setRefCopied] = useState(false);
+
+  // Sharing state
+  const [shareCharityId, setShareCharityId] = useState("");
+  const [shareGenerating, setShareGenerating] = useState(false);
+  const [latestShareResult, setLatestShareResult] = useState(null);
+  const [shareNotice, setShareNotice] = useState(null);
+  const [shareCopied, setShareCopied] = useState(false);
+
+  useEffect(() => {
+    if (!shareCharityId && activeCharities.length > 0) {
+      setShareCharityId(activeCharities[0].id);
     }
-  };
+  }, [shareCharityId, activeCharities]);
 
-  const setEditingScore = (val) => {
-    if (val) _setDeletingScore(null);
-    _setEditingScore(val);
-  };
-
-  const setDeletingScore = (val) => {
-    if (val) _setEditingScore(null);
-    _setDeletingScore(val);
-  };
-
-  const totalPoints = totalImpactScore !== undefined ? totalImpactScore : scores.reduce((sum, s) => sum + (parseInt(s.score, 10) || 0), 0);
-  const averageScore = scores.length > 0 ? (totalPoints / scores.length).toFixed(1) : "0.0";
-  const streak = 5;
-  const rank = leaderboardRank;
-
-  // Category Breakdown Calculations
-  const categoryBreakdown = useMemo(() => {
-    const breakdown = {
-      donations: 0,
-      memberships: 0,
-      volunteering: 0,
-      invitations: 0,
-      sharing: 0,
-      profile: 0,
-      other: 0,
-    };
-
-    scores.forEach((s) => {
-      const act = (s.action || "").toLowerCase();
-      const pts = parseInt(s.score, 10) || 0;
-
-      if (act.includes("donate") || act.includes("charity")) {
-        breakdown.donations += pts;
-      } else if (act.includes("membership") || act.includes("subscribe")) {
-        breakdown.memberships += pts;
-      } else if (act.includes("volunteer")) {
-        breakdown.volunteering += pts;
-      } else if (act.includes("invite") || act.includes("friend")) {
-        breakdown.invitations += pts;
-      } else if (act.includes("share")) {
-        breakdown.sharing += pts;
-      } else if (act.includes("profile")) {
-        breakdown.profile += pts;
-      } else {
-        breakdown.other += pts;
+  const loadReferrals = async () => {
+    try {
+      const res = await fetch("/api/impact/referrals", { cache: "no-store" });
+      if (res.ok) {
+        const json = await res.json();
+        setReferralData(json.data || null);
       }
-    });
+    } catch {}
+  };
 
-    return breakdown;
-  }, [scores]);
+  useEffect(() => {
+    loadReferrals();
+  }, []);
 
-  // History with Running Total
-  const historyWithRunningTotal = useMemo(() => {
-    if (!scores || scores.length === 0) return [];
-    
-    // Sort chronological (oldest first) to compute running sum
-    const sortedChronological = [...scores].sort((a, b) => {
-      const timeA = new Date(a.created_at || a.score_date).getTime();
-      const timeB = new Date(b.created_at || b.score_date).getTime();
-      return timeA - timeB;
-    });
+  const refreshAll = async () => {
+    await Promise.all([refreshImpactScores(), refreshLeaderboard(), loadReferrals()]);
+  };
 
-    let running = 0;
-    const withTotalMap = new Map();
-
-    sortedChronological.forEach((item) => {
-      running += parseInt(item.score, 10) || 0;
-      withTotalMap.set(item.id, running);
-    });
-
-    // Return in reverse chronological order (newest first)
-    return scores.map((item) => ({
-      ...item,
-      runningTotal: withTotalMap.get(item.id) || item.score
-    }));
-  }, [scores]);
-
-  const isAddScoreInvalid = isNaN(scoreInput) || scoreInput < 1;
-  const isAddDisabled = isAddScoreInvalid || addLoading;
-
-  const isEditScoreInvalid = isNaN(editScoreValue) || editScoreValue < 1;
-  const isEditDisabled = isEditScoreInvalid || editLoading;
-
-  // Handle Record Impact Event
-  const handleAddScore = async (e) => {
+  const handleVolunteerSubmit = async (e) => {
     e.preventDefault();
-    setAddError(null);
-    setAddSuccess(false);
-
-    if (isAddDisabled) return;
-
-    setAddLoading(true);
+    setVolNotice(null);
+    setVolSubmitting(true);
     try {
-      await recordImpactEvent({
-        action: selectedAction,
-        points: scoreInput,
-        description: descriptionInput,
-        scoreDate: dateInput
+      const res = await fetch("/api/impact/volunteering", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          charityId: volCharityId,
+          activityDate: volDate,
+          hours: Number(volHours),
+          description: volDescription,
+          proofUrl: volProofUrl || undefined,
+        }),
       });
-      setAddSuccess(true);
-      setTimeout(() => setAddSuccess(false), 4000);
-      setDateInput(new Date().toISOString().split("T")[0]);
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Failed to submit volunteering log.");
+      setVolDescription("");
+      setVolProofUrl("");
+      setVolNotice({
+        type: "success",
+        text: json.message || "Volunteering log submitted for review (0 points awarded until approved).",
+      });
+      await refreshAll();
     } catch (err) {
-      setAddError(err.message || "Failed to record impact score.");
+      setVolNotice({ type: "error", text: err.message });
     } finally {
-      setAddLoading(false);
+      setVolSubmitting(false);
     }
   };
 
-  // Open Edit Modal
-  const openEditModal = (scoreObj) => {
-    setEditingScore(scoreObj);
-    setEditScoreValue(scoreObj.score);
-    setEditScoreDate(scoreObj.score_date);
-    setEditDescription(scoreObj.description || "");
-    setEditError(null);
-    setEditSuccess(false);
-  };
-
-  // Handle Edit Score
-  const handleEditScore = async (e) => {
+  const handleClaimReferral = async (e) => {
     e.preventDefault();
-    setEditError(null);
-    setEditSuccess(false);
-
-    if (isEditDisabled) return;
-
-    setEditLoading(true);
+    setClaimNotice(null);
+    setClaimLoading(true);
     try {
-      await updateScore(editingScore.id, {
-        score: editScoreValue,
-        score_date: editScoreDate,
-        description: editDescription
+      const res = await fetch("/api/impact/referrals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ referralCode: claimCode.trim().toUpperCase() }),
       });
-      setEditSuccess(true);
-      setTimeout(() => {
-        setEditSuccess(false);
-        setEditingScore(null);
-      }, 1000);
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Unable to claim referral code.");
+      setClaimCode("");
+      setClaimNotice({ type: "success", text: json.message || "Referral code linked." });
+      await refreshAll();
     } catch (err) {
-      setEditError(err.message || "Failed to update score.");
+      setClaimNotice({ type: "error", text: err.message });
     } finally {
-      setEditLoading(false);
+      setClaimLoading(false);
     }
   };
 
-  // Handle Delete Score
-  const handleDeleteScore = async () => {
-    if (!deletingScore) return;
-    setDeleteLoading(true);
+  const handleCreateShareLink = async (channel = "link") => {
+    if (!shareCharityId) return;
+    setShareNotice(null);
+    setShareCopied(false);
+    setShareGenerating(true);
     try {
-      await deleteScore(deletingScore.id);
-      setDeletingScore(null);
+      const res = await fetch("/api/impact/shares", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ charityId: shareCharityId, channel }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Failed to create share link.");
+      setLatestShareResult(json);
+      await refreshAll();
     } catch (err) {
-      console.error("Failed to delete score:", err);
+      setShareNotice({ type: "error", text: err.message });
     } finally {
-      setDeleteLoading(false);
+      setShareGenerating(false);
     }
   };
 
-  const getScoreBadgeColor = (scoreNum) => {
-    if (scoreNum >= 30) return "border-emerald-500/20 bg-emerald-500/10 text-emerald-500";
-    if (scoreNum >= 10) return "border-amber-500/20 bg-amber-500/10 text-amber-500";
-    return "border-accent/20 bg-accent/10 text-accent";
+  const policyCategories = summary?.policy?.categories || {};
+  const breakdown = summary?.breakdown || {};
+  const monthlyCap = summary?.monthlyCap ?? summary?.policy?.monthlyTotalCap ?? 100;
+  const monthlyTotal = summary?.monthlyTotal ?? 0;
+  const allTimeTotal = summary?.allTimeTotal ?? 0;
+  const periodMonth = summary?.periodMonth || "Current Month";
+  const timezone = summary?.timezone || "Asia/Kolkata";
+
+  // Build unified participation timeline showing verified, pending, rejected, and reversed items
+  const combinedHistory = useMemo(() => {
+    const items = [];
+    for (const row of ledger || []) {
+      const pts = Number(row.points_awarded ?? row.score) || 0;
+      const isReversal = row.activity_type === "reversal" || pts < 0;
+      const st = isReversal
+        ? "reversed"
+        : row.activity_status === "reversed"
+          ? "reversed"
+          : row.verification_status === "rejected"
+            ? "rejected"
+            : row.verification_status === "pending"
+              ? "pending"
+              : "verified";
+      items.push({
+        id: `led-${row.id}`,
+        title: row.description || row.action || row.activity_type,
+        category: row.activity_type || "activity",
+        points: pts,
+        status: st,
+        sourceRef: row.source_reference || row.idempotency_key || "system",
+        date: row.verified_at || row.created_at || row.score_date,
+      });
+    }
+
+    for (const v of summary?.volunteeringSubmissions || []) {
+      if (v.status === "pending" || v.status === "rejected") {
+        items.push({
+          id: `vol-${v.id}`,
+          title: `Volunteering (${v.hours} hrs): ${v.description}`,
+          category: "volunteering",
+          points: 0,
+          status: v.status,
+          sourceRef: `volunteer:${v.id}`,
+          date: v.created_at,
+        });
+      }
+    }
+
+    for (const r of summary?.referralsSent || []) {
+      if (r.status === "pending" || r.status === "rejected") {
+        items.push({
+          id: `ref-${r.id}`,
+          title:
+            r.status === "pending"
+              ? `Referred donor pending first verified payment (${r.referral_code})`
+              : `Referral rejected: ${r.rejection_reason || "ineligible"}`,
+          category: "referral",
+          points: 0,
+          status: r.status,
+          sourceRef: `referral:${r.id}`,
+          date: r.created_at,
+        });
+      }
+    }
+
+    for (const s of summary?.campaignShares || []) {
+      if (s.status === "pending_verification" || s.status === "rejected") {
+        items.push({
+          id: `shr-${s.id}`,
+          title: `Campaign share link (${s.channel}) awaiting external visit`,
+          category: "sharing",
+          points: 0,
+          status: s.status === "rejected" ? "rejected" : "pending",
+          sourceRef: `share:${s.id}`,
+          date: s.created_at,
+        });
+      }
+    }
+
+    items.sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
+
+    if (historyFilter === "all") return items;
+    return items.filter((i) => i.status === historyFilter);
+  }, [ledger, summary, historyFilter]);
+
+  const renderStatusBadge = (status) => {
+    switch (status) {
+      case "verified":
+      case "approved":
+      case "rewarded":
+        return (
+          <Badge className="text-[9px] bg-emerald-500/15 text-emerald-400 border-emerald-500/30 gap-1">
+            <CheckCircle2 className="w-2.5 h-2.5" /> Verified
+          </Badge>
+        );
+      case "pending":
+      case "pending_verification":
+        return (
+          <Badge className="text-[9px] bg-amber-500/15 text-amber-400 border-amber-500/30 gap-1">
+            <Clock className="w-2.5 h-2.5" /> Pending
+          </Badge>
+        );
+      case "rejected":
+        return (
+          <Badge className="text-[9px] bg-red-500/15 text-red-400 border-red-500/30 gap-1">
+            <XCircle className="w-2.5 h-2.5" /> Rejected
+          </Badge>
+        );
+      case "reversed":
+      case "revoked":
+        return (
+          <Badge className="text-[9px] bg-sky-500/15 text-sky-400 border-sky-500/30 gap-1">
+            <RotateCcw className="w-2.5 h-2.5" /> Reversed
+          </Badge>
+        );
+      default:
+        return <Badge variant="outline" className="text-[9px]">{status}</Badge>;
+    }
   };
 
-  const getScoreCircleColor = (scoreNum) => {
-    if (scoreNum >= 30) return "from-emerald-500 to-teal-500 text-white shadow-emerald-500/20";
-    if (scoreNum >= 10) return "from-amber-500 to-orange-500 text-white shadow-amber-500/20";
-    return "from-[#C4A054] to-yellow-600 text-white shadow-yellow-500/20";
-  };
-
-  const formatDate = (dateStr) => {
-    return new Date(dateStr).toLocaleDateString(undefined, {
-      month: "short",
-      day: "numeric",
-      year: "numeric"
-    });
-  };
-
-  if (loading && scores.length === 0) {
+  if (summaryLoading && !summary) {
     return (
-      <div className="p-6 md:p-8 space-y-8 animate-pulse">
-        <div className="space-y-2">
-          <div className="h-4 w-24 bg-secondary/30 rounded-xl" />
-          <div className="h-7 w-64 bg-secondary/20 rounded-xl" />
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div className="h-24 bg-secondary/15 rounded-xl" />
-          <div className="h-24 bg-secondary/15 rounded-xl" />
-          <div className="h-24 bg-secondary/15 rounded-xl" />
-          <div className="h-24 bg-secondary/15 rounded-xl" />
-        </div>
+      <div className="min-h-[70vh] flex items-center justify-center p-6">
+        <LoadingState message="Loading verified Impact Score ledger and leaderboards..." />
       </div>
     );
   }
 
-  return (
-    <div className="p-6 md:p-8 space-y-8 max-w-5xl">
-      {/* Page Header */}
-      <motion.div
-        initial={{ opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ type: "spring", stiffness: 80, damping: 14 }}
-      >
-        <span className="text-[10px] uppercase tracking-widest font-bold text-accent">
-          Impact Score Dashboard
-        </span>
-        <h2 className="font-heading text-xl font-extrabold text-foreground mt-1">
-          Your Cumulative Community Impact & Analytics
-        </h2>
-      </motion.div>
+  const originUrl = typeof window !== "undefined" ? window.location.origin : "";
+  const personalRefCode = referralData?.referralCode || summary?.referralCode || "";
+  const referralSignupUrl = personalRefCode ? `${originUrl}/signup?ref=${encodeURIComponent(personalRefCode)}` : "";
+  const shareFullUrl = latestShareResult?.shareUrl ? `${originUrl}${latestShareResult.shareUrl}` : "";
 
-      {/* Global Error Banner */}
-      {error && (
+  return (
+    <div className="p-6 md:p-8 space-y-8 max-w-7xl mx-auto">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <span className="text-[10px] uppercase tracking-widest font-bold text-accent">
+            Audited Recognition Engine
+          </span>
+          <h1 className="font-heading text-2xl font-extrabold text-foreground mt-1">
+            Impact Score & Community Leaderboard
+          </h1>
+          <p className="text-xs text-muted-foreground mt-1">
+            All points are calculated server-side from verified activities under a {monthlyCap}-point monthly cap ({periodMonth} · {timezone}). No monetary redemption applies.
+          </p>
+        </div>
+        <Button variant="outline" size="sm" onClick={refreshAll} className="text-xs gap-1.5">
+          <RefreshCw className="w-3.5 h-3.5" /> Refresh Data
+        </Button>
+      </div>
+
+      {summaryError && (
         <Alert variant="destructive">
-          <AlertCircle className="w-4 h-4" />
-          <AlertTitle>Connection Error</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
+          <AlertTitle>Unable to load summary</AlertTitle>
+          <AlertDescription>{summaryError}</AlertDescription>
         </Alert>
       )}
 
-      {/* Hero Prominent Impact Score + Stats Row */}
-      <motion.div
-        initial={{ opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.05, type: "spring", stiffness: 80, damping: 14 }}
-        className="grid grid-cols-1 md:grid-cols-12 gap-4"
-      >
-        {/* Prominent Current Impact Score Banner */}
-        <Card className="md:col-span-6 p-6 bg-gradient-to-br from-[#0B221A] via-card to-card border-accent/30 flex items-center justify-between relative overflow-hidden">
-          <div className="space-y-1.5 z-10">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-accent flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5" /> Current Impact Score
+      {/* Top KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="p-5 bg-card border-border">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span className="font-bold uppercase tracking-wider text-[10px]">Monthly Impact Score</span>
+            <Calendar className="w-4 h-4 text-accent" />
+          </div>
+          <p className="font-heading text-2xl font-extrabold text-foreground mt-2">
+            {monthlyTotal} <span className="text-sm font-normal text-muted-foreground">/ {monthlyCap} pts</span>
+          </p>
+          <p className="text-[11px] text-muted-foreground mt-1">
+            Period: {periodMonth} ({timezone})
+          </p>
+        </Card>
+
+        <Card className="p-5 bg-card border-border">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span className="font-bold uppercase tracking-wider text-[10px]">All-Time Impact Score</span>
+            <Award className="w-4 h-4 text-emerald-400" />
+          </div>
+          <p className="font-heading text-2xl font-extrabold text-emerald-400 mt-2">
+            {allTimeTotal.toLocaleString("en-IN")} <span className="text-sm font-normal text-muted-foreground">pts</span>
+          </p>
+          <p className="text-[11px] text-muted-foreground mt-1">Cumulative net verified recognition</p>
+        </Card>
+
+        <Card className="p-5 bg-card border-border">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span className="font-bold uppercase tracking-wider text-[10px]">
+              {lbScope === "monthly" ? "Monthly Rank" : "All-Time Rank"}
             </span>
-            <div className="flex items-baseline gap-2">
-              <span className="font-heading text-4xl sm:text-5xl font-black text-white tracking-tight">
-                {totalPoints}
-              </span>
-              <span className="text-sm font-bold text-accent">pts</span>
-            </div>
-            <p className="text-[11px] text-muted-foreground">
-              Calculated automatically from all verified community actions
-            </p>
+            <Trophy className="w-4 h-4 text-amber-400" />
           </div>
-          <div className="w-16 h-16 rounded-2xl bg-accent/15 border border-accent/30 flex items-center justify-center text-accent shrink-0">
-            <Award className="w-9 h-9" />
-          </div>
+          <p className="font-heading text-2xl font-extrabold text-amber-400 mt-2">
+            {currentUserEntry ? `#${currentUserEntry.rank}` : "—"}
+          </p>
+          <p className="text-[11px] text-muted-foreground mt-1">
+            Among {pagination?.totalCount || 0} active members
+          </p>
         </Card>
 
-        {/* Secondary Stat Widgets */}
-        <div className="md:col-span-6 grid grid-cols-3 gap-3">
-          <Card className="p-4 flex flex-col justify-between hover:border-accent/30 transition-all">
-            <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">Total Actions</span>
-            <div className="mt-2">
-              <p className="font-heading text-xl font-extrabold text-foreground">{scores.length}</p>
-              <p className="text-[9px] text-muted-foreground mt-0.5">Logged events</p>
-            </div>
-          </Card>
-
-          <Card className="p-4 flex flex-col justify-between hover:border-accent/30 transition-all">
-            <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">Avg / Action</span>
-            <div className="mt-2">
-              <p className="font-heading text-xl font-extrabold text-foreground">{averageScore}</p>
-              <p className="text-[9px] text-muted-foreground mt-0.5">Points rating</p>
-            </div>
-          </Card>
-
-          <Card className="p-4 flex flex-col justify-between hover:border-accent/30 transition-all">
-            <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">Global Rank</span>
-            <div className="mt-2">
-              <p className="font-heading text-xl font-extrabold text-accent">{rank}</p>
-              <p className="text-[9px] text-muted-foreground mt-0.5">Impact standing</p>
-            </div>
-          </Card>
-        </div>
-      </motion.div>
-
-      {/* Impact Breakdown Card */}
-      <motion.div
-        initial={{ opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.07, type: "spring", stiffness: 80, damping: 14 }}
-      >
-        <Card className="p-6 space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-border/40">
-            <div className="flex items-center gap-2">
-              <PieChart className="w-4 h-4 text-accent" />
-              <h3 className="font-heading font-bold text-sm text-foreground">Impact Breakdown by Action</h3>
-            </div>
-            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Category Distribution</span>
+        <Card className="p-5 bg-card border-border">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span className="font-bold uppercase tracking-wider text-[10px]">Monthly Headroom</span>
+            <TrendingUp className="w-4 h-4 text-sky-400" />
           </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            {[
-              { label: "Donations", pts: categoryBreakdown.donations, icon: Heart, color: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20" },
-              { label: "Memberships", pts: categoryBreakdown.memberships, icon: Shield, color: "text-amber-400 bg-amber-500/10 border-amber-500/20" },
-              { label: "Volunteering", pts: categoryBreakdown.volunteering, icon: Zap, color: "text-teal-400 bg-teal-500/10 border-teal-500/20" },
-              { label: "Invitations", pts: categoryBreakdown.invitations, icon: Users, color: "text-blue-400 bg-blue-500/10 border-blue-500/20" },
-              { label: "Sharing", pts: categoryBreakdown.sharing, icon: Share2, color: "text-purple-400 bg-purple-500/10 border-purple-500/20" },
-              { label: "Profile", pts: categoryBreakdown.profile, icon: UserCheck, color: "text-accent bg-accent/10 border-accent/20" },
-            ].map((cat, idx) => (
-              <div key={idx} className={`p-3 border rounded-xl flex flex-col justify-between ${cat.color}`}>
-                <div className="flex items-center justify-between">
-                  <span className="text-[9px] font-bold uppercase tracking-wider">{cat.label}</span>
-                  <cat.icon className="w-3.5 h-3.5" />
-                </div>
-                <div className="mt-3">
-                  <p className="font-heading text-lg font-extrabold">{cat.pts} <span className="text-[10px] font-normal">pts</span></p>
-                  <p className="text-[8.5px] opacity-80 mt-0.5">
-                    {totalPoints > 0 ? `${((cat.pts / totalPoints) * 100).toFixed(0)}% of total` : "0% of total"}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
+          <p className="font-heading text-2xl font-extrabold text-sky-400 mt-2">
+            {summary?.monthlyRemaining ?? Math.max(0, monthlyCap - monthlyTotal)} pts
+          </p>
+          <p className="text-[11px] text-muted-foreground mt-1">Remaining allowance this month</p>
         </Card>
-      </motion.div>
-
-      {/* Quick Action Triggers Row */}
-      <div className="flex flex-wrap gap-2 p-3.5 bg-secondary/10 border border-border/40 rounded-xl items-center justify-between text-xs">
-        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-          <Sparkles className="w-3.5 h-3.5 text-accent" /> Quick Action Rewards:
-        </span>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => awardActionPoints("invite_friend")}
-            className="h-7 text-[10px] font-bold border-accent/30 text-accent hover:bg-accent/10"
-          >
-            Invite Friend (+20 pts)
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => awardActionPoints("donate_emergency")}
-            className="h-7 text-[10px] font-bold border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10"
-          >
-            Donate Emergency Relief (+25 pts)
-          </Button>
-        </div>
       </div>
 
-      {/* Split Grid Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left Column: Record Event Form Card */}
-        <motion.div
-          initial={{ opacity: 0, x: -14 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.08, type: "spring", stiffness: 80, damping: 14 }}
-          className="lg:col-span-5"
-        >
-          <Card className="p-6 space-y-6">
-            <div className="flex items-center gap-2 pb-4 border-b border-border/40">
-              <PlusCircle className="w-4 h-4 text-accent" />
-              <h3 className="font-heading font-bold text-sm text-foreground">Record Impact Action</h3>
-            </div>
+      {/* Navigation Tabs */}
+      <div className="flex flex-wrap gap-2 border-b border-border/50 pb-3">
+        {[
+          { id: "overview", label: "Breakdown & Methodology" },
+          { id: "leaderboard", label: "Leaderboards" },
+          { id: "participate", label: "Volunteering, Referrals & Sharing" },
+          { id: "history", label: "Participation Ledger" },
+        ].map((tab) => (
+          <Button
+            key={tab.id}
+            size="sm"
+            variant={activeTab === tab.id ? "accent" : "outline"}
+            onClick={() => setActiveTab(tab.id)}
+            className="text-xs font-bold"
+          >
+            {tab.label}
+          </Button>
+        ))}
+      </div>
 
-            {/* Notification Alerts */}
-            {lastNotification && (
-              <Alert variant="success" className="animate-in fade-in slide-in-from-top-2 border-accent/40 bg-accent/10">
-                <Sparkles className="w-4 h-4 text-accent" />
-                <AlertTitle>Impact Points Awarded</AlertTitle>
-                <AlertDescription>
-                  {lastNotification.message}
-                </AlertDescription>
-              </Alert>
-            )}
+      {/* ── TAB 1: Category Breakdown, Giving Summary & Methodology ── */}
+      {activeTab === "overview" && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+            {CATEGORY_ORDER.map(({ key, icon: Icon, accentClass, barClass }) => {
+              const cfg = policyCategories[key] || {};
+              const stat = breakdown[key] || { points: 0, cap: cfg.monthlyCap || 0, remaining: cfg.monthlyCap || 0 };
+              const pct = stat.cap > 0 ? Math.min(100, Math.round((stat.points / stat.cap) * 100)) : 0;
 
-            {addSuccess && !lastNotification && (
-              <Alert variant="success" className="animate-in fade-in slide-in-from-top-2">
-                <CheckCircle2 className="w-4 h-4" />
-                <AlertTitle>Impact Event Recorded</AlertTitle>
-                <AlertDescription>Your action has been logged and points awarded!</AlertDescription>
-              </Alert>
-            )}
+              return (
+                <Card key={key} className="p-4 bg-card border-border flex flex-col justify-between space-y-3">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-foreground">{cfg.label || key}</span>
+                      <Icon className={`w-4 h-4 ${accentClass}`} />
+                    </div>
+                    <p className="font-heading text-xl font-extrabold text-foreground">
+                      {stat.points} <span className="text-xs text-muted-foreground font-normal">/ {stat.cap} pts</span>
+                    </p>
+                    <div className="h-1.5 w-full rounded-full bg-secondary overflow-hidden">
+                      <div className={`h-full ${barClass} transition-all`} style={{ width: `${pct}%` }} />
+                    </div>
+                  </div>
+                  <div className="text-[10.5px] text-muted-foreground space-y-1">
+                    <p className="font-semibold text-foreground/80">{stat.remaining} pts remaining</p>
+                    {cfg.achievableMaxNote && <p className="leading-snug">{cfg.achievableMaxNote}</p>}
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
 
-            {addError && (
-              <Alert variant="destructive" className="animate-in fade-in slide-in-from-top-2">
-                <AlertCircle className="w-4 h-4" />
-                <AlertTitle>Validation Alert</AlertTitle>
-                <AlertDescription>{addError}</AlertDescription>
-              </Alert>
-            )}
-
-            {/* Add Form */}
-            <form onSubmit={handleAddScore} className="space-y-4">
-              {/* Action Selector */}
-              <div className="space-y-2">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Select Action
-                </label>
-                <select
-                  value={selectedAction}
-                  disabled={addLoading}
-                  onChange={(e) => handleActionChange(e.target.value)}
-                  className="w-full h-10 px-3 bg-secondary/15 border border-border rounded-xl text-xs text-foreground focus:outline-none focus:border-accent cursor-pointer"
-                >
-                  {actionList.map((action) => (
-                    <option key={action.code} value={action.code} className="bg-background text-foreground">
-                      {action.label} (+{action.points} pts)
-                    </option>
-                  ))}
-                  <option value="custom" className="bg-background text-foreground">Custom Impact Action</option>
-                </select>
-              </div>
-
-              {/* Description Input */}
-              <div className="space-y-2">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Event Description
-                </label>
-                <input
-                  type="text"
-                  value={descriptionInput}
-                  disabled={addLoading}
-                  onChange={(e) => setDescriptionInput(e.target.value)}
-                  placeholder="Enter details of your impact action..."
-                  className="w-full h-10 px-3 bg-secondary/15 border border-border rounded-xl text-xs text-foreground focus:outline-none focus:border-accent"
-                />
-              </div>
-
-              {/* Points Input */}
-              <div className="space-y-2">
-                <div className="flex justify-between items-center">
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                    Points Awarded
-                  </label>
-                  <span className="text-xs font-bold text-accent px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-xl">
-                    +{scoreInput} pts
-                  </span>
-                </div>
-                <input
-                  type="number"
-                  min="1"
-                  max="500"
-                  value={scoreInput}
-                  disabled={addLoading}
-                  onChange={(e) => {
-                    const val = parseInt(e.target.value, 10);
-                    if (!isNaN(val)) setScoreInput(val);
-                  }}
-                  className="w-full h-9 px-3 bg-secondary/15 border border-border rounded-xl text-xs font-bold text-foreground focus:outline-none focus:border-accent"
-                />
-              </div>
-
-              {/* Date Input */}
-              <div className="space-y-2">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Event Date
-                </label>
-                <input
-                  type="date"
-                  value={dateInput}
-                  disabled={addLoading}
-                  onChange={(e) => setDateInput(e.target.value)}
-                  className="w-full h-10 px-3 bg-secondary/15 border border-border rounded-xl text-xs text-foreground focus:outline-none focus:border-accent cursor-pointer"
-                />
-              </div>
-
-              {/* Submit Button */}
-              <div className="pt-2">
-                <Button
-                  type="submit"
-                  variant="accent"
-                  disabled={isAddDisabled}
-                  className="w-full font-bold text-xs uppercase tracking-wider h-10"
-                >
-                  {addLoading ? (
-                    <span className="flex items-center gap-2">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" /> Recording Event...
-                    </span>
-                  ) : (
-                    <>
-                      <Sparkles className="w-4 h-4 mr-1.5" /> Record Impact Action (+{scoreInput} pts)
-                    </>
-                  )}
+          {/* Verified Donations & Recurring Giving Context */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card className="p-5 bg-card border-border space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="font-heading text-base font-bold text-foreground flex items-center gap-2">
+                  <Heart className="w-4 h-4 text-emerald-400" /> Verified One-Time Donations
+                </h2>
+                <Button asChild variant="outline" size="xs" className="text-[10px] gap-1">
+                  <Link href="/dashboard/charity">
+                    Donate Now <ExternalLink className="w-3 h-3" />
+                  </Link>
                 </Button>
               </div>
-            </form>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Eligible one-time donations award <strong>1 point per ₹{policyCategories.donation?.inrPerPoint ?? 100}</strong> net verified payment (monthly cap: {policyCategories.donation?.monthlyCap ?? 30} pts). Mock test payments, failed/pending transactions, and saved allocation preferences earn <strong>0 points</strong>. Full or partial refunds automatically reverse corresponding points.
+              </p>
+            </Card>
+
+            <Card className="p-5 bg-card border-border space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="font-heading text-base font-bold text-foreground flex items-center gap-2">
+                  <RefreshCw className="w-4 h-4 text-sky-400" /> Recurring Membership Giving
+                </h2>
+                <Badge variant="outline" className="text-[10px] capitalize">
+                  Plan Status: {summary?.subscriptionSummary?.status || "inactive"}
+                </Badge>
+              </div>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Earned <strong>{policyCategories.recurring_giving?.pointsPerCycle ?? 5} points per settled recurring billing cycle</strong> (monthly cap: {policyCategories.recurring_giving?.monthlyCap ?? 25} pts). Holding an active subscription without a settled invoice awards <strong>0 points</strong>. Settled cycles recorded on your account: <strong>{summary?.subscriptionSummary?.qualifyingCyclesCount ?? 0}</strong>.
+              </p>
+              <Button asChild variant="outline" size="xs" className="text-[10px]">
+                <Link href="/dashboard/billing">View Billing History & Invoices</Link>
+              </Button>
+            </Card>
+          </div>
+
+          {/* Transparent Methodology */}
+          <Card className="p-5 bg-card border-border space-y-3">
+            <h3 className="font-heading text-sm font-bold text-foreground flex items-center gap-2">
+              <Info className="w-4 h-4 text-accent" /> Scoring Methodology & Governance
+            </h3>
+            <ul className="text-xs text-muted-foreground space-y-1.5 list-disc pl-5">
+              <li>Monthly caps reset on calendar month boundaries in the <strong>{timezone}</strong> timezone (maximum <strong>{monthlyCap}</strong> total points per month).</li>
+              <li>Partial awards apply automatically when your remaining category or monthly allowance is smaller than an activity&apos;s standard value (for example, a second qualifying referral in a month earns 5 pts toward the 15-pt referral cap).</li>
+              <li>Under the current configuration, a single monthly subscriber settles 1 billing cycle per month (5 of 25 recurring points) because artificial billing events are never generated.</li>
+              <li>All ledger rows carry immutable source references and unique idempotency keys; user-submitted scores are rejected server-side.</li>
+            </ul>
           </Card>
-        </motion.div>
+        </div>
+      )}
 
-        {/* Right Column: Impact History Section */}
-        <motion.div
-          initial={{ opacity: 0, x: 14 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.1, type: "spring", stiffness: 80, damping: 14 }}
-          className="lg:col-span-7 space-y-4"
-        >
-          <div className="flex justify-between items-center">
-            <h3 className="font-heading font-bold text-sm text-foreground">Impact History ({historyWithRunningTotal.length})</h3>
-            <span className="text-[10px] text-muted-foreground font-semibold">Action • Points • Date • Running Total</span>
+      {/* ── TAB 2: Monthly & All-Time Leaderboards ── */}
+      {activeTab === "leaderboard" && (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                variant={lbScope === "monthly" ? "accent" : "outline"}
+                onClick={() => { setLbScope("monthly"); setLbPage(1); }}
+                className="text-xs font-bold"
+              >
+                Monthly Leaderboard ({periodMonth})
+              </Button>
+              <Button
+                size="sm"
+                variant={lbScope === "all_time" ? "accent" : "outline"}
+                onClick={() => { setLbScope("all_time"); setLbPage(1); }}
+                className="text-xs font-bold"
+              >
+                All-Time Ranking
+              </Button>
+            </div>
+            {currentUserEntry && (
+              <div className="text-xs bg-accent/10 border border-accent/25 px-3 py-1.5 rounded-xl font-semibold text-accent">
+                Your Position: #{currentUserEntry.rank} · {currentUserEntry.score} pts
+              </div>
+            )}
           </div>
 
-          <div className="space-y-3">
-            <AnimatePresence initial={false}>
-              {historyWithRunningTotal.length === 0 ? (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                >
-                  <Card className="p-10 flex flex-col items-center justify-center text-center gap-4 border-dashed bg-secondary/5">
-                    <Award className="w-8 h-8 text-muted-foreground/30" />
-                    <div>
-                      <h4 className="font-heading font-bold text-xs text-foreground uppercase tracking-widest">No Impact History Found</h4>
-                      <p className="text-[11px] text-muted-foreground mt-1 max-w-xs mx-auto">
-                        Your Impact Score starts at 0. Perform or record community actions to build your history!
+          {lbError && (
+            <Alert variant="destructive">
+              <AlertTitle>Leaderboard Error</AlertTitle>
+              <AlertDescription>{lbError}</AlertDescription>
+            </Alert>
+          )}
+
+          {lbLoading ? (
+            <LoadingState message="Loading verified rankings..." />
+          ) : leaderboard.length === 0 ? (
+            <Card className="p-8 text-center text-xs text-muted-foreground bg-card border-border">
+              No active participants ranked for this period yet.
+            </Card>
+          ) : (
+            <>
+              {/* Top Three Podium */}
+              {topThree.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  {topThree.map((entry, idx) => (
+                    <Card
+                      key={`${entry.rank}-${entry.displayName}-${idx}`}
+                      className={`p-4 border ${
+                        entry.isCurrentUser ? "border-accent bg-accent/5" : "border-border bg-card"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <Badge
+                          className={`text-[10px] font-bold ${
+                            entry.rank === 1
+                              ? "bg-amber-500/20 text-amber-400 border-amber-500/35"
+                              : "bg-secondary text-foreground border-border"
+                          }`}
+                        >
+                          Rank #{entry.rank}
+                        </Badge>
+                        {entry.isCurrentUser && (
+                          <Badge variant="outline" className="text-[9px] text-accent border-accent/40">You</Badge>
+                        )}
+                      </div>
+                      <p className="font-heading text-base font-bold text-foreground mt-3 truncate">
+                        {entry.displayName}
                       </p>
-                    </div>
-                  </Card>
-                </motion.div>
-              ) : (
-                historyWithRunningTotal.map((s) => (
-                  <motion.div
-                    key={s.id}
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.95 }}
-                    transition={{ type: "spring", duration: 0.3 }}
-                  >
-                    <Card className="p-4 flex items-center justify-between gap-4 hover:border-accent/30 transition-all group bg-card">
-                      <div className="flex items-center gap-4 flex-1">
-                        <div className={`w-12 h-12 rounded-full bg-gradient-to-br flex items-center justify-center font-heading font-extrabold text-sm shadow-md transition-transform group-hover:scale-105 shrink-0 ${getScoreCircleColor(s.score)}`}>
-                          +{s.score}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-0.5 flex-wrap">
-                            <span className="text-xs font-bold text-foreground truncate">
-                              {s.description || s.action || "Impact Event"}
-                            </span>
-                            <Badge className={`text-[8px] font-bold px-1.5 py-0.5 ${getScoreBadgeColor(s.score)}`}>
-                              +{s.score} pts
-                            </Badge>
-                          </div>
-                          <div className="flex items-center gap-3 text-[10.5px] text-muted-foreground flex-wrap">
-                            <span className="flex items-center gap-1">
-                              <Calendar className="w-3.5 h-3.5 text-accent" />
-                              {formatDate(s.score_date || s.created_at)}
-                            </span>
-                            <span className="text-[10px] font-semibold text-accent/90 bg-accent/10 px-2 py-0.5 rounded-full border border-accent/20">
-                              Running Total: {s.runningTotal} pts
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Item Actions */}
-                      <div className="flex items-center gap-1 shrink-0">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openEditModal(s)}
-                          className="h-8 w-8 hover:bg-secondary/20 text-muted-foreground hover:text-foreground"
-                          title="Edit event"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => setDeletingScore(s)}
-                          className="h-8 w-8 hover:bg-destructive/10 text-muted-foreground hover:text-destructive"
-                          title="Delete event"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Button>
-                      </div>
+                      <p className="font-mono text-lg font-extrabold text-emerald-400 mt-1">
+                        {entry.score.toLocaleString("en-IN")} pts
+                      </p>
                     </Card>
-                  </motion.div>
-                ))
+                  ))}
+                </div>
               )}
-            </AnimatePresence>
-          </div>
-        </motion.div>
-      </div>
 
-      {/* Edit Score Modal */}
-      <Modal
-        isOpen={Boolean(editingScore)}
-        onClose={() => setEditingScore(null)}
-        title="Edit Impact Event"
-      >
-        {editingScore && (
-          <form onSubmit={handleEditScore} className="space-y-4 pt-2">
-            {editSuccess && (
-              <Alert variant="success">
-                <CheckCircle2 className="w-4 h-4" />
-                <AlertTitle>Event Updated</AlertTitle>
-                <AlertDescription>Impact event updated successfully!</AlertDescription>
+              {/* Paginated Leaderboard Table */}
+              <Card className="overflow-hidden border-border bg-card">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-secondary/30 text-muted-foreground uppercase text-[10px] font-bold border-b border-border">
+                      <tr>
+                        <th className="py-3 px-5">Rank</th>
+                        <th className="py-3 px-5">Participant</th>
+                        <th className="py-3 px-5 text-right">Verified Points</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/40">
+                      {leaderboard.map((entry, idx) => (
+                        <tr
+                          key={`${entry.rank}-${entry.displayName}-${idx}`}
+                          className={entry.isCurrentUser ? "bg-accent/10" : "hover:bg-secondary/10"}
+                        >
+                          <td className="py-3.5 px-5 font-mono font-bold text-foreground">#{entry.rank}</td>
+                          <td className="py-3.5 px-5 font-semibold text-foreground flex items-center gap-2">
+                            <span>{entry.displayName}</span>
+                            {entry.isCurrentUser && (
+                              <Badge variant="outline" className="text-[9px] border-accent/40 text-accent">You</Badge>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-5 text-right font-mono font-bold text-emerald-400">
+                            {entry.score.toLocaleString("en-IN")} pts
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Pagination Bar */}
+                <div className="p-4 border-t border-border/50 flex items-center justify-between text-xs text-muted-foreground">
+                  <span>
+                    Page {pagination.page} of {pagination.totalPages} ({pagination.totalCount} total)
+                  </span>
+                  <div className="flex gap-2">
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      disabled={!pagination.hasPreviousPage}
+                      onClick={() => setLbPage((p) => Math.max(1, p - 1))}
+                      className="gap-1"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" /> Prev
+                    </Button>
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      disabled={!pagination.hasNextPage}
+                      onClick={() => setLbPage((p) => p + 1)}
+                      className="gap-1"
+                    >
+                      Next <ChevronRight className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* ── TAB 3: Volunteering, Referrals & Sharing Workflows ── */}
+      {activeTab === "participate" && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Volunteering Workflow */}
+          <Card className="p-5 bg-card border-border space-y-4">
+            <div>
+              <h2 className="font-heading text-base font-bold text-foreground flex items-center gap-2">
+                <Users className="w-4 h-4 text-amber-400" /> Log Volunteering Hours
+              </h2>
+              <p className="text-[11px] text-muted-foreground mt-1">
+                {policyCategories.volunteering?.pointsPerHour ?? 5} pts/verified hour (max {policyCategories.volunteering?.monthlyCap ?? 20}/month). Requires administrator approval before points are credited.
+              </p>
+            </div>
+
+            {volNotice && (
+              <Alert variant={volNotice.type === "error" ? "destructive" : "success"} className="py-2 px-3">
+                <AlertDescription className="text-xs">{volNotice.text}</AlertDescription>
               </Alert>
             )}
 
-            {editError && (
-              <Alert variant="destructive">
-                <AlertCircle className="w-4 h-4" />
-                <AlertTitle>Error</AlertTitle>
-                <AlertDescription>{editError}</AlertDescription>
+            <form onSubmit={handleVolunteerSubmit} className="space-y-3">
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold uppercase text-muted-foreground">Cause / Charity</label>
+                <select
+                  value={volCharityId}
+                  onChange={(e) => setVolCharityId(e.target.value)}
+                  className="w-full h-9 rounded-xl bg-secondary/20 border border-border px-3 text-xs text-foreground"
+                  required
+                >
+                  {activeCharities.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold uppercase text-muted-foreground">Date</label>
+                  <Input type="date" required value={volDate} onChange={(e) => setVolDate(e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold uppercase text-muted-foreground">Hours</label>
+                  <Input type="number" min="0.5" max="12" step="0.5" required value={volHours} onChange={(e) => setVolHours(e.target.value)} />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold uppercase text-muted-foreground">Activity Details</label>
+                <textarea
+                  required
+                  minLength={10}
+                  rows={3}
+                  value={volDescription}
+                  onChange={(e) => setVolDescription(e.target.value)}
+                  placeholder="Summarize event, location, and tasks completed..."
+                  className="w-full rounded-xl bg-secondary/20 border border-border px-3 py-2 text-xs text-foreground"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold uppercase text-muted-foreground">Evidence Link (Optional)</label>
+                <Input type="url" placeholder="https://..." value={volProofUrl} onChange={(e) => setVolProofUrl(e.target.value)} />
+              </div>
+              <Button type="submit" variant="accent" size="sm" className="w-full text-xs font-bold" disabled={volSubmitting || activeCharities.length === 0}>
+                {volSubmitting ? "Submitting..." : "Submit Volunteering Log"}
+              </Button>
+            </form>
+
+            {(summary?.volunteeringSubmissions || []).length > 0 && (
+              <div className="pt-3 border-t border-border/50 space-y-2">
+                <p className="text-[10px] font-bold uppercase text-muted-foreground">Your Recent Submissions</p>
+                {summary.volunteeringSubmissions.slice(0, 4).map((v) => (
+                  <div key={v.id} className="p-2.5 rounded-xl bg-secondary/20 border border-border/40 text-[11px] space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-foreground">{v.activity_date} · {v.approved_hours || v.hours} hrs</span>
+                      {renderStatusBadge(v.status)}
+                    </div>
+                    {v.review_notes && <p className="text-[10px] text-muted-foreground">Note: {v.review_notes}</p>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          {/* Referral Workflow */}
+          <Card className="p-5 bg-card border-border space-y-4">
+            <div>
+              <h2 className="font-heading text-base font-bold text-foreground flex items-center gap-2">
+                <UserPlus className="w-4 h-4 text-purple-400" /> Donor Referrals
+              </h2>
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Earn {policyCategories.referral?.pointsPerReferral ?? 10} pts per referred user after they complete their first verified real payment (max {policyCategories.referral?.monthlyCap ?? 15}/month). Self-referrals are rejected.
+              </p>
+            </div>
+
+            {personalRefCode && (
+              <div className="p-3 rounded-xl bg-secondary/20 border border-border/50 space-y-2">
+                <span className="text-[10px] font-bold uppercase text-muted-foreground block">Your Referral Code</span>
+                <div className="flex items-center justify-between gap-2">
+                  <code className="font-mono text-sm font-bold text-accent">{personalRefCode}</code>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={async () => {
+                      if (typeof navigator !== "undefined" && navigator.clipboard && referralSignupUrl) {
+                        await navigator.clipboard.writeText(referralSignupUrl);
+                        setRefCopied(true);
+                        setTimeout(() => setRefCopied(false), 3000);
+                      }
+                    }}
+                    className="gap-1 text-[10px]"
+                  >
+                    <Copy className="w-3 h-3" /> {refCopied ? "Copied Invite Link" : "Copy Referral Link"}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {referralData?.referredBy ? (
+              <div className="p-3 rounded-xl bg-secondary/15 border border-border/40 text-xs space-y-1">
+                <p className="font-semibold text-foreground">Referred By Code: <span className="font-mono text-accent">{referralData.referredBy.referral_code}</span></p>
+                <div className="flex items-center gap-2">
+                  <span className="text-muted-foreground">Qualification status:</span>
+                  {renderStatusBadge(referralData.referredBy.status)}
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleClaimReferral} className="space-y-2 pt-2 border-t border-border/50">
+                <label className="text-[10px] font-bold uppercase text-muted-foreground block">
+                  Claim Referrer Code (Before Your First Payment)
+                </label>
+                {claimNotice && (
+                  <Alert variant={claimNotice.type === "error" ? "destructive" : "success"} className="py-2 px-3">
+                    <AlertDescription className="text-xs">{claimNotice.text}</AlertDescription>
+                  </Alert>
+                )}
+                <div className="flex gap-2">
+                  <Input
+                    value={claimCode}
+                    onChange={(e) => setClaimCode(e.target.value.toUpperCase())}
+                    placeholder="FDR-XXXXXXXX"
+                    className="font-mono uppercase text-xs"
+                  />
+                  <Button type="submit" size="sm" variant="outline" disabled={claimLoading || !claimCode.trim()}>
+                    {claimLoading ? "Linking..." : "Claim"}
+                  </Button>
+                </div>
+              </form>
+            )}
+
+            {(referralData?.referralsSent || []).length > 0 && (
+              <div className="pt-3 border-t border-border/50 space-y-2">
+                <p className="text-[10px] font-bold uppercase text-muted-foreground">Referrals Sent ({referralData.referralsSent.length})</p>
+                {referralData.referralsSent.slice(0, 5).map((r) => (
+                  <div key={r.id} className="p-2.5 rounded-xl bg-secondary/20 border border-border/40 flex items-center justify-between text-[11px]">
+                    <span className="text-muted-foreground">{new Date(r.created_at).toLocaleDateString()}</span>
+                    {renderStatusBadge(r.status)}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          {/* Sharing Workflow */}
+          <Card className="p-5 bg-card border-border space-y-4">
+            <div>
+              <h2 className="font-heading text-base font-bold text-foreground flex items-center gap-2">
+                <Share2 className="w-4 h-4 text-accent" /> Verified Campaign Sharing
+              </h2>
+              <p className="text-[11px] text-muted-foreground mt-1">
+                {policyCategories.sharing?.pointsPerShare ?? 1} pt per unique verified campaign engagement/month (max {policyCategories.sharing?.monthlyCap ?? 10}/month). Link generation awards 0 pts; an external visitor opening your tracked link verifies engagement.
+              </p>
+            </div>
+
+            {shareNotice && (
+              <Alert variant="destructive" className="py-2 px-3">
+                <AlertDescription className="text-xs">{shareNotice.text}</AlertDescription>
               </Alert>
             )}
 
             <div className="space-y-2">
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Description
-              </label>
-              <input
-                type="text"
-                value={editDescription}
-                disabled={editLoading}
-                onChange={(e) => setEditDescription(e.target.value)}
-                className="w-full h-10 px-3 bg-secondary/15 border border-border rounded-xl text-xs text-foreground focus:outline-none focus:border-accent"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Points Awarded
-              </label>
-              <input
-                type="number"
-                min="1"
-                max="500"
-                value={editScoreValue}
-                disabled={editLoading}
-                onChange={(e) => {
-                  const val = parseInt(e.target.value, 10);
-                  if (!isNaN(val)) setEditScoreValue(val);
-                }}
-                className="w-full h-10 px-3 bg-secondary/15 border border-border rounded-xl text-xs font-bold text-foreground focus:outline-none focus:border-accent"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Event Date
-              </label>
-              <input
-                type="date"
-                value={editScoreDate}
-                disabled={editLoading}
-                onChange={(e) => setEditScoreDate(e.target.value)}
-                className="w-full h-10 px-3 bg-secondary/15 border border-border rounded-xl text-xs text-foreground focus:outline-none focus:border-accent cursor-pointer"
-              />
-            </div>
-
-            <div className="flex justify-end gap-2 pt-4 border-t border-border/40">
+              <label className="text-[10px] font-bold uppercase text-muted-foreground">Select Cause to Share</label>
+              <select
+                value={shareCharityId}
+                onChange={(e) => setShareCharityId(e.target.value)}
+                className="w-full h-9 rounded-xl bg-secondary/20 border border-border px-3 text-xs text-foreground"
+              >
+                {activeCharities.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
               <Button
                 type="button"
-                variant="ghost"
-                onClick={() => setEditingScore(null)}
-                disabled={editLoading}
-                className="text-xs"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
                 variant="accent"
-                disabled={isEditDisabled}
-                className="text-xs font-bold uppercase tracking-wider"
+                size="sm"
+                className="w-full text-xs font-bold"
+                disabled={shareGenerating || !shareCharityId}
+                onClick={() => handleCreateShareLink("link")}
               >
-                {editLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Save Changes"}
+                {shareGenerating ? "Creating..." : "Generate Tracked Share Link"}
               </Button>
             </div>
-          </form>
-        )}
-      </Modal>
 
-      {/* Delete Confirmation Modal */}
-      <Modal
-        isOpen={Boolean(deletingScore)}
-        onClose={() => setDeletingScore(null)}
-        title="Confirm Event Deletion"
-      >
-        {deletingScore && (
-          <div className="space-y-4 pt-2">
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Are you sure you want to remove this impact event of{" "}
-              <strong className="text-foreground">+{deletingScore.score} pts</strong> recorded on{" "}
-              <strong>{formatDate(deletingScore.score_date || deletingScore.created_at)}</strong>?
-            </p>
+            {shareFullUrl && (
+              <div className="p-3 rounded-xl bg-secondary/20 border border-border/50 space-y-2.5">
+                <p className="text-[10px] font-mono break-all text-foreground">{shareFullUrl}</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={async () => {
+                      if (typeof navigator !== "undefined" && navigator.clipboard) {
+                        await navigator.clipboard.writeText(shareFullUrl);
+                        setShareCopied(true);
+                      }
+                    }}
+                  >
+                    <Copy className="w-3 h-3 mr-1" /> {shareCopied ? "Copied" : "Copy Link"}
+                  </Button>
+                  <Button asChild size="xs" variant="outline">
+                    <a href={`https://wa.me/?text=${encodeURIComponent(shareFullUrl)}`} target="_blank" rel="noopener noreferrer">
+                      WhatsApp
+                    </a>
+                  </Button>
+                  <Button asChild size="xs" variant="outline">
+                    <a href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareFullUrl)}`} target="_blank" rel="noopener noreferrer">
+                      LinkedIn
+                    </a>
+                  </Button>
+                </div>
+              </div>
+            )}
 
-            <div className="flex justify-end gap-2 pt-4 border-t border-border/40">
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => setDeletingScore(null)}
-                disabled={deleteLoading}
-                className="text-xs"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={handleDeleteScore}
-                disabled={deleteLoading}
-                className="text-xs font-bold uppercase tracking-wider"
-              >
-                {deleteLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Delete Event"}
-              </Button>
+            {(summary?.campaignShares || []).length > 0 && (
+              <div className="pt-3 border-t border-border/50 space-y-2">
+                <p className="text-[10px] font-bold uppercase text-muted-foreground">Tracked Shares ({summary.campaignShares.length})</p>
+                {summary.campaignShares.slice(0, 4).map((s) => (
+                  <div key={s.id} className="p-2.5 rounded-xl bg-secondary/20 border border-border/40 flex items-center justify-between text-[11px]">
+                    <span className="text-muted-foreground">{s.period_month} · {s.click_count || 0} visits</span>
+                    {renderStatusBadge(s.status)}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
+
+      {/* ── TAB 4: Participation Ledger History ── */}
+      {activeTab === "history" && (
+        <Card className="overflow-hidden border-border bg-card">
+          <div className="p-5 border-b border-border/60 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+            <div>
+              <h2 className="font-heading text-base font-bold text-foreground">Participation Activity History</h2>
+              <p className="text-[11px] text-muted-foreground">Audited ledger entries and pending/rejected verification submissions.</p>
+            </div>
+            <div className="flex gap-1.5 flex-wrap">
+              {["all", "verified", "pending", "rejected", "reversed"].map((st) => (
+                <Button
+                  key={st}
+                  size="xs"
+                  variant={historyFilter === st ? "accent" : "outline"}
+                  onClick={() => setHistoryFilter(st)}
+                  className="capitalize text-[10px]"
+                >
+                  {st}
+                </Button>
+              ))}
             </div>
           </div>
-        )}
-      </Modal>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-secondary/30 text-muted-foreground uppercase text-[10px] font-bold border-b border-border">
+                <tr>
+                  <th className="py-3 px-5">Date</th>
+                  <th className="py-3 px-5">Category</th>
+                  <th className="py-3 px-5">Activity</th>
+                  <th className="py-3 px-5">Status</th>
+                  <th className="py-3 px-5 text-right">Points</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/40">
+                {combinedHistory.map((item) => (
+                  <tr key={item.id} className="hover:bg-secondary/10">
+                    <td className="py-3.5 px-5 text-muted-foreground whitespace-nowrap">
+                      {item.date ? new Date(item.date).toLocaleDateString() : "—"}
+                    </td>
+                    <td className="py-3.5 px-5">
+                      <Badge variant="outline" className="text-[9px] capitalize">{item.category.replace(/_/g, " ")}</Badge>
+                    </td>
+                    <td className="py-3.5 px-5">
+                      <span className="font-medium text-foreground block">{item.title}</span>
+                      <span className="text-[10px] font-mono text-muted-foreground">{item.sourceRef}</span>
+                    </td>
+                    <td className="py-3.5 px-5">{renderStatusBadge(item.status)}</td>
+                    <td
+                      className={`py-3.5 px-5 text-right font-mono font-bold ${
+                        item.points > 0 ? "text-emerald-400" : item.points < 0 ? "text-sky-400" : "text-muted-foreground"
+                      }`}
+                    >
+                      {item.points > 0 ? `+${item.points}` : item.points} pts
+                    </td>
+                  </tr>
+                ))}
+                {combinedHistory.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="py-10 text-center text-xs text-muted-foreground">
+                      No participation activities match the selected filter.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useCharities } from "@/hooks/useCharities";
 import { useImpactScores } from "@/hooks/useImpactScores";
+import { useSubscription } from "@/hooks/useSubscription";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,7 +29,10 @@ import {
   Sparkles,
   ArrowRight,
   TrendingUp,
-  Scale
+  Scale,
+  Share2,
+  Copy,
+  Users,
 } from "lucide-react";
 import EarlyViabilitySection from "@/components/charity/EarlyViabilitySection";
 
@@ -54,16 +58,19 @@ export default function CharityDashboard() {
   let { 
     charities, 
     allocations, 
+    distributions,
     loading: hookLoading, 
     error: hookError, 
     allocate, 
     removeAllocation 
   } = useCharities();
-  const { awardActionPoints, lastNotification } = useImpactScores();
-  const [actionAlert, setActionAlert] = useState(null);
+  const { donate } = useSubscription();
+  const { summary: impactSummary, refreshImpactScores } = useImpactScores();
+  const [trackedShares, setTrackedShares] = useState([]);
 
   charities = charities || [];
   allocations = allocations || [];
+  distributions = distributions || [];
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
@@ -75,6 +82,31 @@ export default function CharityDashboard() {
   const [allocationPercent, setAllocationPercent] = useState(10);
   const [modalError, setModalError] = useState(null);
   const [modalSuccess, setModalSuccess] = useState(null);
+
+  // One-time Donation Modal state
+  const [donateCharity, setDonateCharity] = useState(null);
+  const [isDonateOpen, setIsDonateOpen] = useState(false);
+  const [donateAmount, setDonateAmount] = useState(500);
+  const [donateLoading, setDonateLoading] = useState(false);
+  const [donateError, setDonateError] = useState(null);
+
+  // Tracked Share Modal state
+  const [shareCharity, setShareCharity] = useState(null);
+  const [isShareOpen, setIsShareOpen] = useState(false);
+  const [shareData, setShareData] = useState(null);
+  const [shareLoading, setShareLoading] = useState(false);
+  const [shareError, setShareError] = useState(null);
+  const [shareCopied, setShareCopied] = useState(false);
+
+  // Volunteer Log Modal state
+  const [volunteerCharity, setVolunteerCharity] = useState(null);
+  const [isVolunteerOpen, setIsVolunteerOpen] = useState(false);
+  const [volDate, setVolDate] = useState(() => new Date().toISOString().split("T")[0]);
+  const [volHours, setVolHours] = useState("2");
+  const [volDescription, setVolDescription] = useState("");
+  const [volProofUrl, setVolProofUrl] = useState("");
+  const [volLoading, setVolLoading] = useState(false);
+  const [volError, setVolError] = useState(null);
 
   // Local component feedback notifications (e.g. general success/error)
   const [feedback, setFeedback] = useState(null);
@@ -94,8 +126,134 @@ export default function CharityDashboard() {
   const totalAllocated = allocations.reduce((sum, item) => sum + item.contribution_percentage, 0);
   const remainingPercent = 100 - totalAllocated;
 
-  // Categories present in the database (static categories but matching data)
-  const categories = ["All", "Environment", "Clean Water", "Education", "Healthcare"];
+  // Categories present in the database merged with core defaults
+  const categories = React.useMemo(() => {
+    const base = ["All", "Environment", "Clean Water", "Education", "Healthcare"];
+    const dynamic = charities.map((c) => c.category).filter(Boolean);
+    return Array.from(new Set([...base, ...dynamic]));
+  }, [charities]);
+
+  React.useEffect(() => {
+    let active = true;
+    fetch("/api/impact/shares", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (active && json?.data) setTrackedShares(json.data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleOpenShareModal = async (charity, channel = "link") => {
+    setShareCharity(charity);
+    setShareError(null);
+    setShareCopied(false);
+    setShareData(null);
+    setIsShareOpen(true);
+    setShareLoading(true);
+    try {
+      const res = await fetch("/api/impact/shares", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ charityId: charity.id, channel }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Failed to generate tracked share link.");
+      setShareData(json);
+      if (json.data) {
+        setTrackedShares((prev) => {
+          const filtered = prev.filter((s) => s.id !== json.data.id);
+          return [json.data, ...filtered];
+        });
+      }
+      if (typeof refreshImpactScores === "function") {
+        refreshImpactScores().catch(() => {});
+      }
+    } catch (err) {
+      setShareError(err.message);
+    } finally {
+      setShareLoading(false);
+    }
+  };
+
+  const handleOpenVolunteerModal = (charity) => {
+    setVolunteerCharity(charity);
+    setVolDate(new Date().toISOString().split("T")[0]);
+    setVolHours("2");
+    setVolDescription("");
+    setVolProofUrl("");
+    setVolError(null);
+    setIsVolunteerOpen(true);
+  };
+
+  const handleSubmitVolunteer = async (e) => {
+    e.preventDefault();
+    if (!volunteerCharity) return;
+    setVolError(null);
+    setVolLoading(true);
+    try {
+      const res = await fetch("/api/impact/volunteering", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          charityId: volunteerCharity.id,
+          activityDate: volDate,
+          hours: Number(volHours),
+          description: volDescription,
+          proofUrl: volProofUrl || undefined,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Failed to submit volunteering log.");
+      setIsVolunteerOpen(false);
+      setFeedback({
+        type: "success",
+        title: "Volunteering Submitted (Pending Verification)",
+        message: json.message || "Your volunteer log was recorded for admin approval.",
+      });
+      if (typeof refreshImpactScores === "function") {
+        refreshImpactScores().catch(() => {});
+      }
+    } catch (err) {
+      setVolError(err.message);
+    } finally {
+      setVolLoading(false);
+    }
+  };
+
+  const getFullShareUrl = (relativeUrl) => {
+    if (!relativeUrl) return "";
+    if (typeof window !== "undefined") {
+      return `${window.location.origin}${relativeUrl}`;
+    }
+    return relativeUrl;
+  };
+
+  const handleOpenDonateModal = (charity) => {
+    setDonateCharity(charity);
+    setDonateAmount(500);
+    setDonateError(null);
+    setIsDonateOpen(true);
+  };
+
+  const handleConfirmDonate = async () => {
+    if (!donateCharity) return;
+    const amt = Number(donateAmount);
+    if (!Number.isFinite(amt) || amt < 50 || amt > 1000000) {
+      setDonateError("Please enter a valid amount between ₹50 and ₹10,00,000.");
+      return;
+    }
+    setDonateError(null);
+    setDonateLoading(true);
+    try {
+      await donate(amt, donateCharity.id, `One-Time Donation to ${donateCharity.name}`);
+    } catch (err) {
+      setDonateError(err.message || "Failed to start donation checkout.");
+      setDonateLoading(false);
+    }
+  };
 
   // Filtered Charities list for directory
   const filteredCharities = charities.filter((charity) => {
@@ -256,22 +414,13 @@ export default function CharityDashboard() {
 
       {/* Notifications and errors */}
       <AnimatePresence>
-        {(actionAlert || lastNotification || hookError || feedback) && (
+        {(hookError || feedback) && (
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             className="w-full space-y-3"
           >
-            {(actionAlert || lastNotification) && (
-              <Alert variant="success" className="border-accent/40 bg-accent/10">
-                <Sparkles className="w-4 h-4 text-accent" />
-                <AlertTitle>Impact Points Awarded</AlertTitle>
-                <AlertDescription>
-                  {(actionAlert || lastNotification).message || `Action Completed! Earned +${(actionAlert || lastNotification).pointsEarned} pts. Total Impact Score: ${(actionAlert || lastNotification).totalImpactScore} pts.`}
-                </AlertDescription>
-              </Alert>
-            )}
             {hookError && (
               <Alert variant="destructive">
                 <AlertTriangle className="w-4 h-4" />
@@ -343,12 +492,35 @@ export default function CharityDashboard() {
               {remainingPercent > 0 ? (
                 <div className="flex items-center gap-1.5 text-[10.5px] text-amber-500 font-semibold bg-amber-500/5 p-2 rounded-xl border border-amber-500/10">
                   <Info className="w-3.5 h-3.5 shrink-0" />
-                  <span>You have {remainingPercent}% remaining. Pick a cause below to fully distribute your support.</span>
+                  <span>Planned split: {remainingPercent}% unallocated. Saving preferences guides future distributions once verified payments settle.</span>
                 </div>
               ) : (
                 <div className="flex items-center gap-1.5 text-[10.5px] text-emerald-500 font-semibold bg-emerald-500/5 p-2 rounded-xl border border-emerald-500/10">
                   <Check className="w-3.5 h-3.5 shrink-0" />
-                  <span>Your subscription is 100% active. Thank you for making a positive contribution!</span>
+                  <span>100% of your planned allocation preferences are configured. Actual transfers are tracked separately below after payment verification.</span>
+                </div>
+              )}
+
+              {/* Distribution Settlement Ledger Summary */}
+              {distributions.length > 0 && (
+                <div className="p-3 rounded-xl bg-secondary/10 border border-border/30 space-y-2">
+                  <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    <span>Distribution Tracking</span>
+                    <span className="text-accent">{distributions.length} record(s)</span>
+                  </div>
+                  <div className="space-y-1.5 max-h-28 overflow-y-auto">
+                    {distributions.slice(0, 4).map((d) => (
+                      <div key={d.id} className="flex justify-between items-center text-[10.5px]">
+                        <span className="text-foreground truncate max-w-[160px]">{d.charity_name}</span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="font-mono font-bold text-accent">₹{Number(d.amount || 0).toLocaleString("en-IN")}</span>
+                          <Badge variant={d.distribution_status === "completed" ? "success" : d.distribution_status === "cancelled" ? "destructive" : "warning"} className="text-[8px] py-0 px-1.5">
+                            {d.distribution_status === "completed" ? "Settled" : d.distribution_status === "cancelled" ? "Cancelled" : "Pending Settlement"}
+                          </Badge>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -613,9 +785,19 @@ export default function CharityDashboard() {
                           {charity.description}
                         </p>
 
-                        <div className="pt-0.5">
+                        <div className="pt-0.5 flex flex-wrap items-center gap-2">
                           <EarlyViabilitySection charityId={charity.id} createdAt={charity.created_at} compact={true} />
+                          {charity.auditor_score && (
+                            <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
+                              Audit {charity.auditor_score}/10 · {charity.spending_ratio || "Vetted"}
+                            </span>
+                          )}
                         </div>
+                        {charity.verification_source && (
+                          <p className="text-[9.5px] text-muted-foreground/80">
+                            Verified via {charity.verification_source}{charity.registration_number ? ` (#${charity.registration_number})` : ""}
+                          </p>
+                        )}
 
                         {charity.why_matters && (
                           <div className="pt-1.5">
@@ -646,46 +828,34 @@ export default function CharityDashboard() {
                         )}
                       </div>
 
-                      {/* Quick Impact Score Actions */}
+                      {/* Quick Actions: One-Time Donation & Participation */}
                       <div className="flex gap-1.5 pt-1">
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={async () => {
-                            const res = await awardActionPoints("donate_100", { description: `Donated ₹100 to ${charity.name}` });
-                            setActionAlert(res);
-                          }}
+                          onClick={() => handleOpenDonateModal(charity)}
                           className="flex-1 h-7 text-[10px] font-bold bg-accent/10 text-accent hover:bg-accent/20 border border-accent/20"
-                          title="Donate ₹100 to earn +10 Impact Score pts"
+                          title="Make a verified one-time donation via Stripe Checkout"
                         >
-                          Donate ₹100 (+10 pts)
+                          One-Time Donate
                         </Button>
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={async () => {
-                            const res = await awardActionPoints("volunteer_campaign", { description: `Volunteered for ${charity.name}` });
-                            setActionAlert(res);
-                          }}
+                          onClick={() => handleOpenVolunteerModal(charity)}
                           className="h-7 text-[10px] font-bold bg-secondary/30 text-foreground hover:bg-secondary/50 border border-border/40 px-2"
-                          title="Volunteer for campaign to earn +30 Impact Score pts"
+                          title="Log volunteering hours for admin verification"
                         >
-                          Volunteer (+30)
+                          <Users className="w-3 h-3 mr-1" /> Volunteer
                         </Button>
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={async () => {
-                            if (typeof navigator !== "undefined" && navigator.clipboard) {
-                              navigator.clipboard.writeText(window.location.href);
-                            }
-                            const res = await awardActionPoints("share_campaign", { description: `Shared campaign ${charity.name}` });
-                            setActionAlert(res);
-                          }}
+                          onClick={() => handleOpenShareModal(charity)}
                           className="h-7 text-[10px] font-bold bg-secondary/30 text-foreground hover:bg-secondary/50 border border-border/40 px-2"
-                          title="Share campaign link to earn +5 Impact Score pts"
+                          title="Generate a tracked campaign share link"
                         >
-                          Share (+5)
+                          <Share2 className="w-3 h-3 mr-1" /> Share
                         </Button>
                       </div>
 
@@ -782,7 +952,24 @@ export default function CharityDashboard() {
               <EarlyViabilitySection
                 charityId={selectedCharity.id}
                 createdAt={selectedCharity.created_at}
+                charity={selectedCharity}
               />
+
+              {/* Cause Detail Sharing Trigger */}
+              <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-secondary/15 border border-border/40">
+                <span className="text-[10.5px] text-muted-foreground">
+                  Share this cause via a tracked link (credits +{impactSummary?.policy?.categories?.sharing?.pointsPerShare ?? 1} pt upon external visit)
+                </span>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  onClick={() => handleOpenShareModal(selectedCharity)}
+                  className="shrink-0 text-[10px]"
+                >
+                  <Share2 className="w-3 h-3 mr-1" /> Share Cause
+                </Button>
+              </div>
 
               {/* Status Alert Context */}
               {modalError && (
@@ -914,6 +1101,247 @@ export default function CharityDashboard() {
             </div>
           );
         })()}
+      </Modal>
+
+      {/* ── One-Time Donation Checkout Modal ── */}
+      <Modal
+        isOpen={isDonateOpen}
+        onClose={() => { if (!donateLoading) setIsDonateOpen(false); }}
+        title="Make a One-Time Donation"
+        className="max-w-md"
+      >
+        {donateCharity && (
+          <div className="space-y-4">
+            <div className="p-3 rounded-xl bg-secondary/20 border border-border/40">
+              <p className="text-xs font-bold text-foreground">{donateCharity.name}</p>
+              <p className="text-[10px] text-muted-foreground mt-0.5">{donateCharity.category} · Direct one-time contribution</p>
+            </div>
+
+            {donateError && (
+              <Alert variant="destructive" className="py-2 px-3">
+                <AlertTriangle className="w-4 h-4" />
+                <AlertDescription className="text-xs">{donateError}</AlertDescription>
+              </Alert>
+            )}
+
+            <div className="space-y-2">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
+                Select Amount (INR)
+              </label>
+              <div className="grid grid-cols-4 gap-2">
+                {[100, 500, 1000, 2500].map((preset) => (
+                  <Button
+                    key={preset}
+                    type="button"
+                    size="sm"
+                    variant={Number(donateAmount) === preset ? "accent" : "outline"}
+                    onClick={() => setDonateAmount(preset)}
+                    className="text-xs font-bold"
+                  >
+                    ₹{preset.toLocaleString("en-IN")}
+                  </Button>
+                ))}
+              </div>
+              <Input
+                type="number"
+                min={50}
+                max={1000000}
+                value={donateAmount}
+                onChange={(e) => setDonateAmount(e.target.value)}
+                placeholder="Custom INR amount"
+              />
+            </div>
+
+            <p className="text-[10.5px] text-muted-foreground leading-relaxed">
+              Payment records are only created after verified Stripe checkout completion. Real verified one-time donations earn 1 Impact Score point per ₹{impactSummary?.policy?.categories?.donation?.inrPerPoint ?? 100} net (up to {impactSummary?.policy?.categories?.donation?.monthlyCap ?? 30} pts/month). Mock payments and allocation preferences do not earn points.
+            </p>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-border/30">
+              <Button variant="outline" size="sm" onClick={() => setIsDonateOpen(false)} disabled={donateLoading}>
+                Cancel
+              </Button>
+              <Button variant="accent" size="sm" onClick={handleConfirmDonate} disabled={donateLoading}>
+                {donateLoading ? "Redirecting..." : `Proceed to Pay ₹${Number(donateAmount || 0).toLocaleString("en-IN")}`}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* ── Tracked Campaign Share Modal ── */}
+      <Modal
+        isOpen={isShareOpen}
+        onClose={() => { if (!shareLoading) setIsShareOpen(false); }}
+        title="Share Campaign Link"
+        className="max-w-md"
+      >
+        {shareCharity && (
+          <div className="space-y-4">
+            <div className="p-3 rounded-xl bg-secondary/20 border border-border/40 flex items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold text-foreground">{shareCharity.name}</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">{shareCharity.category} · Tracked engagement link</p>
+              </div>
+              {(() => {
+                const st = shareData?.data?.status || trackedShares.find((s) => s.charity_id === shareCharity.id)?.status;
+                return (
+                  <Badge
+                    className={`text-[9px] uppercase ${
+                      st === "verified"
+                        ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+                        : "bg-amber-500/15 text-amber-400 border-amber-500/30"
+                    }`}
+                  >
+                    {st === "verified" ? "Verified (+1 pt)" : "Pending Visitor"}
+                  </Badge>
+                );
+              })()}
+            </div>
+
+            {shareError && (
+              <Alert variant="destructive" className="py-2 px-3">
+                <AlertTriangle className="w-4 h-4" />
+                <AlertDescription className="text-xs">{shareError}</AlertDescription>
+              </Alert>
+            )}
+
+            {shareLoading ? (
+              <p className="text-xs text-muted-foreground py-4 text-center">Generating tracked share link...</p>
+            ) : shareData?.shareUrl ? (() => {
+              const fullUrl = getFullShareUrl(shareData.shareUrl);
+              const shareText = `Support ${shareCharity.name} on Sahayata: ${fullUrl}`;
+              const canNativeShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+
+              return (
+                <div className="space-y-3">
+                  <div className="p-2.5 rounded-xl bg-secondary/30 border border-border/50 text-[11px] font-mono break-all text-foreground">
+                    {fullUrl}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={async () => {
+                        if (typeof navigator !== "undefined" && navigator.clipboard) {
+                          await navigator.clipboard.writeText(fullUrl);
+                          setShareCopied(true);
+                        }
+                      }}
+                      className="text-xs gap-1.5"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      {shareCopied ? "Copied Link" : "Copy Share Link"}
+                    </Button>
+                    <Button asChild variant="outline" size="sm" className="text-xs">
+                      <a
+                        href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Share via WhatsApp
+                      </a>
+                    </Button>
+                    <Button asChild variant="outline" size="sm" className="text-xs">
+                      <a
+                        href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(fullUrl)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Share via LinkedIn
+                      </a>
+                    </Button>
+                    {canNativeShare && (
+                      <Button
+                        type="button"
+                        variant="accent"
+                        size="sm"
+                        className="text-xs"
+                        onClick={() => {
+                          navigator.share({
+                            title: shareCharity.name,
+                            text: `Support ${shareCharity.name} on Sahayata`,
+                            url: fullUrl,
+                          }).catch(() => {});
+                        }}
+                      >
+                        Device Share
+                      </Button>
+                    )}
+                  </div>
+                  <p className="text-[10.5px] text-muted-foreground leading-relaxed bg-secondary/15 p-2.5 rounded-xl border border-border/40">
+                    {shareData.verificationNotice} Clicking share buttons alone awards 0 points; external visit verification confirms link engagement only and does not verify social posts.
+                  </p>
+                </div>
+              );
+            })() : null}
+
+            <div className="flex justify-end pt-2 border-t border-border/30">
+              <Button variant="outline" size="sm" onClick={() => setIsShareOpen(false)}>
+                Close
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* ── Volunteer Hours Submission Modal ── */}
+      <Modal
+        isOpen={isVolunteerOpen}
+        onClose={() => { if (!volLoading) setIsVolunteerOpen(false); }}
+        title="Log Volunteering Hours"
+        className="max-w-md"
+      >
+        {volunteerCharity && (
+          <form onSubmit={handleSubmitVolunteer} className="space-y-4">
+            <div className="p-3 rounded-xl bg-secondary/20 border border-border/40">
+              <p className="text-xs font-bold text-foreground">{volunteerCharity.name}</p>
+              <p className="text-[10px] text-muted-foreground mt-0.5">
+                Awards {impactSummary?.policy?.categories?.volunteering?.pointsPerHour ?? 5} pts/verified hour (max {impactSummary?.policy?.categories?.volunteering?.monthlyCap ?? 20}/month) after administrator review.
+              </p>
+            </div>
+            {volError && (
+              <Alert variant="destructive" className="py-2 px-3">
+                <AlertTriangle className="w-4 h-4" />
+                <AlertDescription className="text-xs">{volError}</AlertDescription>
+              </Alert>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold uppercase text-muted-foreground">Activity Date</label>
+                <Input type="date" required value={volDate} onChange={(e) => setVolDate(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold uppercase text-muted-foreground">Hours (0.5 - 12)</label>
+                <Input type="number" step="0.5" min="0.5" max="12" required value={volHours} onChange={(e) => setVolHours(e.target.value)} />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <label className="text-[10px] font-bold uppercase text-muted-foreground">Activity Description</label>
+              <textarea
+                required
+                minLength={10}
+                rows={3}
+                value={volDescription}
+                onChange={(e) => setVolDescription(e.target.value)}
+                placeholder="Describe your verified community volunteering work..."
+                className="w-full rounded-xl bg-secondary/20 border border-border px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[10px] font-bold uppercase text-muted-foreground">Evidence URL (Optional)</label>
+              <Input type="url" placeholder="https://..." value={volProofUrl} onChange={(e) => setVolProofUrl(e.target.value)} />
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-border/30">
+              <Button type="button" variant="outline" size="sm" onClick={() => setIsVolunteerOpen(false)} disabled={volLoading}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="accent" size="sm" disabled={volLoading}>
+                {volLoading ? "Submitting..." : "Submit for Review"}
+              </Button>
+            </div>
+          </form>
+        )}
       </Modal>
     </div>
   );

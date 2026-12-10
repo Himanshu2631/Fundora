@@ -13,6 +13,10 @@ import {
   ChevronRight,
   ShieldAlert,
   LogOut,
+  CreditCard,
+  Receipt,
+  Sliders,
+  Trophy,
 } from "lucide-react";
 
 import { useAuth } from "@/hooks/useAuth";
@@ -30,6 +34,10 @@ const NAV_SECTIONS = [
     items: [
       { name: "User Management", href: "/admin/users", icon: Users },
       { name: "Charity Management", href: "/admin/charities", icon: Heart },
+      { name: "Subscriptions", href: "/admin/subscriptions", icon: CreditCard },
+      { name: "Payments Ledger", href: "/admin/payments", icon: Receipt },
+      { name: "Allocations & Settlements", href: "/admin/allocations", icon: Sliders },
+      { name: "Participation Records", href: "/admin/participation", icon: Trophy },
     ],
   },
   {

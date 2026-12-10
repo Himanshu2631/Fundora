@@ -1,0 +1,193 @@
+{
+  "executedAt": "2026-12-10T17:44:35.904Z",
+  "results": [
+    {
+      "objective": "Objective 1",
+      "workflow": "Donor registration UI (/signup?ref=), validation, referral prefill & password login (/register-subscriber/login) + Donor dashboard",
+      "expected": "FDR-8309BB0E prefilled, validation checked, donor provisioned without sending real email, /register-subscriber/login reaches /dashboard",
+      "actual": "prefilledRef=FDR-8309BB0E, shortPwVal=true, signupGoTrueResp=email rate limit exceeded, loginToDash=true",
+      "status": "PASS",
+      "screenshot": "01-donor-dashboard.png"
+    },
+    {
+      "objective": "Objective 1",
+      "workflow": "Charity browsing, category/search filtering, allocation validation/persistence & ML redaction",
+      "expected": "Category filter & search work, invalid >100% rejected (400), valid allocation persists across reload, 0 ML scores visible",
+      "actual": "envCount=2, searchHits=1, btns=4, badStatus=400, sawBanner=true, dbCount=1, mlHidden=true, layoutOk=true",
+      "status": "PASS",
+      "screenshot": "03-charity-directory-allocations.png"
+    },
+    {
+      "objective": "Objective 1",
+      "workflow": "Membership plans (₹499/₹1,299/₹4,999) & Stripe Sandbox Subscription Checkout initiation",
+      "expected": "All 3 plans render; clicking Subscribe creates Stripe Test Checkout session & opens checkout.stripe.com",
+      "actual": "plans=true, checkoutHttp=200, stripeHosted=true, botGated=false",
+      "status": "PASS",
+      "screenshot": "04-stripe-subscription-checkout.png"
+    },
+    {
+      "objective": "Objective 1",
+      "workflow": "One-time ₹500 sandbox donation modal & Stripe Checkout redirect",
+      "expected": "One-Time Donate modal defaults to ₹500 and redirects to real Stripe Sandbox Checkout session",
+      "actual": "checkoutHttp=200, stripeHosted=true",
+      "status": "PASS",
+      "screenshot": "05-stripe-donation-checkout.png"
+    },
+    {
+      "objective": "Objective 1",
+      "workflow": "Billing history display & distinction of subscriptions, one-time donations, refunds & statuses",
+      "expected": "/dashboard/billing renders real staging Stripe Sandbox subscription (₹499), donation (₹500), and refund history",
+      "actual": "has499=true, has500=true, hasRefund=true",
+      "status": "PASS",
+      "screenshot": "06-billing-history.png"
+    },
+    {
+      "objective": "Objective 2",
+      "workflow": "Impact Score dashboard, leaderboards (no emails), volunteering submit (pending=0), referral & public share (+1 anon / 0 self)",
+      "expected": "5 categories shown, no manual score form, zero email leaks, pending vol=0, referral pending, share self=0 & anon=+1",
+      "actual": "cats=true, noManual=true, lbNoEmails=true, volPend=true, ref=true/true, self0=true, anon+1=true, mobOk=true",
+      "status": "PASS",
+      "screenshot": "08-public-campaign-share.png"
+    },
+    {
+      "objective": "Objective 3",
+      "workflow": "Unauthorized donor access prevention (/admin/dashboard, /admin/assessments/[id], /admin-login & APIs)",
+      "expected": "Donor redirected away from admin & assessment pages; /api/admin/stats & /api/ml/viability return 403; public viability returns research_restricted",
+      "actual": "dashRedirect=true, assessRedirect=true, api={\"statsStatus\":403,\"mlStatus\":403,\"pubStatusField\":\"research_restricted\",\"pubHasScore\":false}, adminLoginDenied=true",
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "objective": "Objective 1",
+      "workflow": "Administrator login (/admin-login) & Platform Dashboard (/admin/dashboard)",
+      "expected": "Admin signs in cleanly and dashboard displays KPIs + ML Viability overview",
+      "actual": "url=/admin/dashboard, loaded=true",
+      "status": "PASS",
+      "screenshot": "09-admin-dashboard-ml.png"
+    },
+    {
+      "objective": "Objective 1",
+      "workflow": "Administrator distribution tracking & settlement UI (/admin/allocations)",
+      "expected": "Shows separated Planned Preferences vs Pending Settlement vs Completed Distributions with reference status",
+      "actual": "tableLoaded=true",
+      "status": "PASS",
+      "screenshot": "10-admin-distributions.png"
+    },
+    {
+      "objective": "Objective 2",
+      "workflow": "Admin volunteering approval (+10) & revocation (-10 reversal) + Donor ledger sync",
+      "expected": "Admin approves (+10 -> total 11), then revokes (-10 -> vol=0, total=1) with reversal visible on donor ledger",
+      "actual": "afterApproveUI=true, afterRevDB={\"volunteering_points\":0,\"sharing_points\":1,\"total_points\":1}, uiShowsReversal=true",
+      "status": "PASS",
+      "screenshot": "11-admin-participation-volunteering.png"
+    },
+    {
+      "objective": "Objective 3",
+      "workflow": "Admin ML research dashboard, assessment generation/history, SHAP factors & GoFundMe disclaimer (/admin/assessments/[id])",
+      "expected": "Shows GoFundMe benchmark label, disclaimer, score & risk tier, SHAP factors, history, zero mobile overflow",
+      "actual": "cron=200, linkClick=true, label=true, disclaimer=true, scoreTier=true, shap=true, hist=true, mobOk=true",
+      "status": "PASS",
+      "screenshot": "12-admin-ml-assessment-detail.png"
+    }
+  ],
+  "consoleErrors": [
+    {
+      "page": "donor-desktop",
+      "text": "Failed to load resource: the server responded with a status of 429 ()"
+    }
+  ],
+  "pageErrors": [],
+  "unexpectedHttpErrors": [],
+  "layoutChecks": [
+    {
+      "label": "/dashboard",
+      "viewportName": "desktop",
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "label": "/dashboard",
+      "viewportName": "mobile",
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "label": "/dashboard/charity",
+      "viewportName": "desktop",
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "label": "/dashboard/billing",
+      "viewportName": "desktop",
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "label": "/dashboard/scores",
+      "viewportName": "desktop",
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "label": "/dashboard/scores",
+      "viewportName": "mobile",
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "label": "/admin/dashboard",
+      "viewportName": "desktop",
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "label": "/admin/allocations",
+      "viewportName": "desktop",
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "label": "/admin/assessments/[id]",
+      "viewportName": "desktop",
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "label": "/admin/assessments/[id]",
+      "viewportName": "mobile",
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflowPx": 0,
+      "pass": true
+    }
+  ],
+  "summary": {
+    "total": 11,
+    "pass": 11,
+    "fail": 0,
+    "blocked": 0,
+    "consoleErrorCount": 1,
+    "pageErrorCount": 0,
+    "unexpectedHttpErrorCount": 0,
+    "layoutFailures": 0
+  }
+}

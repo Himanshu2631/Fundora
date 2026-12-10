@@ -66,6 +66,24 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const claimPendingReferralIfAny = async () => {
+    if (typeof window === "undefined") return;
+    try {
+      const pendingCode = window.localStorage.getItem("fundora-pending-referral");
+      if (!pendingCode || !pendingCode.trim()) return;
+      const res = await fetch("/api/impact/referrals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ referralCode: pendingCode.trim().toUpperCase() }),
+      });
+      if (res.status < 500) {
+        window.localStorage.removeItem("fundora-pending-referral");
+      }
+    } catch {
+      // Non-blocking retry next session load if transient network error
+    }
+  };
+
   useEffect(() => {
     const getInitialSession = async () => {
       try {
@@ -75,6 +93,7 @@ export function AuthProvider({ children }) {
           setLoading(false);
           ensureProfileExists(session.user).then(userProfile => {
             if (userProfile) setProfile(userProfile);
+            claimPendingReferralIfAny();
           }).catch(console.error);
         } else {
           setUser(null);
@@ -142,10 +161,11 @@ export function AuthProvider({ children }) {
 
   const signUp = async (name, email, password) => {
     setLoading(true);
-    console.log("📝 [AuthProvider] signUp called for:", email);
+    const cleanEmail = typeof email === "string" ? email.trim() : email;
+    console.log("📝 [AuthProvider] signUp called");
     try {
       const { data, error } = await supabase.auth.signUp({
-        email,
+        email: cleanEmail,
         password,
         options: {
           data: {
@@ -154,7 +174,7 @@ export function AuthProvider({ children }) {
         },
       });
       if (error) {
-        console.error("❌ [AuthProvider] signUp failed:", error.message || error);
+        console.warn("⚠️ [AuthProvider] signUp rejection:", error.message || error);
         return { success: false, message: error.message };
       }
       console.log("✅ [AuthProvider] signUp succeeded, user:", data.user?.email);
@@ -165,14 +185,14 @@ export function AuthProvider({ children }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           eventType: "registration",
-          email,
+          email: cleanEmail,
           userName: name,
         }),
-      }).catch((err) => console.error("❌ [AuthProvider] Failed to send registration email:", err));
+      }).catch((err) => console.warn("⚠️ [AuthProvider] Failed to send registration email:", err?.message || err));
 
       return { success: true, data };
     } catch (err) {
-      console.error("❌ [AuthProvider] signUp catch block:", err);
+      console.warn("⚠️ [AuthProvider] signUp exception:", err?.message || err);
       return { success: false, message: err.message || "Failed to create account." };
     } finally {
       setLoading(false);

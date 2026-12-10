@@ -15,6 +15,7 @@ export const SubscriptionContext = createContext({
   loading: true,
   error: null,
   subscribe: async () => {},
+  donate: async () => {},
   cancel: async () => {},
   reactivate: async () => {},
   openPortal: async () => {},
@@ -116,7 +117,7 @@ export function SubscriptionProvider({ children }) {
       const res = await fetch("/api/stripe/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ priceId }),
+        body: JSON.stringify({ priceId, mode: "subscription" }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -124,12 +125,37 @@ export function SubscriptionProvider({ children }) {
       }
       if (data.url) {
         window.location.href = data.url;
-        // Keep loading state since we are redirecting
         return;
       }
       throw new Error("No redirect URL returned");
     } catch (err) {
       setError(err.message || "Failed to create subscription");
+      setLoading(false);
+      throw err;
+    }
+  };
+
+  const donate = async (amount, charityId = null, description = "One-Time Donation") => {
+    if (!user) throw new Error("Must be logged in to donate");
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/stripe/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "payment", amount, charityId, description }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to start donation checkout");
+      }
+      if (data.url) {
+        window.location.href = data.url;
+        return;
+      }
+      throw new Error("No redirect URL returned");
+    } catch (err) {
+      setError(err.message || "Failed to start donation");
       setLoading(false);
       throw err;
     }
@@ -301,6 +327,7 @@ export function SubscriptionProvider({ children }) {
         loading,
         error,
         subscribe,
+        donate,
         cancel,
         reactivate,
         openPortal,

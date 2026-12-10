@@ -48,7 +48,10 @@ export default function Navbar() {
       { name: "Admin Dashboard", href: "/admin/dashboard", icon: ShieldAlert },
       { name: "User Management", href: "/admin/users", icon: User },
       { name: "Charity Management", href: "/admin/charities", icon: Heart },
-      { name: "Viability Assessments", href: "/admin/assessments", icon: Trophy },
+      { name: "Subscriptions", href: "/admin/subscriptions", icon: CreditCard },
+      { name: "Payments Ledger", href: "/admin/payments", icon: Receipt },
+      { name: "Allocations & Settlements", href: "/admin/allocations", icon: Ticket },
+      { name: "Participation Records", href: "/admin/participation", icon: Trophy },
       { name: "Reports & Analytics", href: "/admin/analytics", icon: BarChart3 },
     ]
     : [

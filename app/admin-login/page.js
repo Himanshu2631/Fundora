@@ -128,8 +128,8 @@ export default function AdminLogin() {
       if (profile?.role === "admin") {
         window.location.href = "/admin/dashboard";
       } else {
-        // Clear session if they are not an administrator
-        await supabase.auth.signOut();
+        // Clear only local tab session if they are not an administrator
+        await supabase.auth.signOut({ scope: "local" });
         setErrorMsg("Access denied. Administrator credentials required.");
         setIsLoading(false);
       }

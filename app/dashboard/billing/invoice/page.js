@@ -46,21 +46,25 @@ function InvoiceContent() {
   };
 
   const getPlanName = (p) => {
-    if (!p) return "Sahayata Subscription";
+    if (!p) return "Sahayata Contribution";
+    if (p.payment_type === "one_time_donation") {
+      return p.description || "One-Time Philanthropic Donation";
+    }
     const amt = parseFloat(p.amount);
     const priceId = p.stripe_price_id || "";
 
     if (priceId.includes("scout") || amt === 499 || amt === 4788) return "Eco Scout Plan";
     if (priceId.includes("advocate") || amt === 1299 || amt === 11988) return "Global Advocate Plan";
     if (priceId.includes("builder") || amt === 4999 || amt === 47988) return "Legacy Builder Plan";
-    return "Sahayata Support Plan";
+    return p.description || "Sahayata Support Plan";
   };
 
   const getBillingCycle = (p) => {
     if (!p) return "Monthly";
+    if (p.payment_type === "one_time_donation") return "One-Time";
     const priceId = p.stripe_price_id || "";
     const amt = parseFloat(p.amount);
-    if (priceId.includes("yearly") || amt === 96 || amt === 240 || amt === 960) return "Yearly";
+    if (priceId.includes("yearly") || amt === 4788 || amt === 11988 || amt === 47988) return "Yearly";
     return "Monthly";
   };
 
@@ -132,8 +136,15 @@ function InvoiceContent() {
           </div>
 
           <div className="sm:text-right">
-            <span className="text-[10px] bg-emerald-50 text-emerald-700 font-bold uppercase tracking-wider px-2.5 py-1 rounded-full inline-block mb-3">
-              Payment Completed
+            <span className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full inline-block mb-3 ${payment.status === "succeeded"
+                ? "bg-emerald-50 text-emerald-700"
+                : payment.status === "refunded"
+                  ? "bg-sky-50 text-sky-700"
+                  : payment.status === "failed"
+                    ? "bg-red-50 text-red-700"
+                    : "bg-amber-50 text-amber-700"
+              }`}>
+              {payment.status === "succeeded" ? "Verified Paid" : payment.status}
             </span>
             <h2 className="text-slate-900 text-xl font-extrabold tracking-tight">
               Receipt / Invoice
@@ -166,7 +177,7 @@ function InvoiceContent() {
               Transaction Date: <strong className="text-slate-900 font-semibold">{new Date(payment.created_at).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}</strong>
             </p>
             <p className="text-slate-500 mt-1 font-medium">
-              Gateway: <strong className="text-slate-900 font-semibold">Stripe (Simulated)</strong>
+              Gateway: <strong className="text-slate-900 font-semibold">{payment.stripe_invoice_id?.startsWith("mock-") ? "Stripe (Test Mode)" : "Stripe"}</strong>
             </p>
           </div>
         </div>
@@ -188,7 +199,7 @@ function InvoiceContent() {
               {getBillingCycle(payment)}
             </div>
             <div className="col-span-2 text-right self-center font-bold font-mono">
-              ${parseFloat(payment.amount).toFixed(2)}
+              ₹{parseFloat(payment.amount).toLocaleString("en-IN")}
             </div>
           </div>
 

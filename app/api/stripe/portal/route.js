@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServer } from "@/lib/supabase-server";
-import { stripe, isStripeMock } from "@/lib/stripe";
+import { stripe, isStripeMock, isStripeConfigured } from "@/lib/stripe";
 
 export const dynamic = "force-dynamic";
 
@@ -30,9 +30,16 @@ export async function POST(req) {
     const origin = requestUrl.origin;
 
     // 3. Mock logic
-    if (isStripeMock || !stripeCustomerId) {
+    if (isStripeMock && !isStripeConfigured) {
       console.log(`[Stripe Mock] Simulating redirection to Customer Billing Portal`);
       return NextResponse.json({ url: `/dashboard/subscription?mock_portal=true` });
+    }
+
+    if (!isStripeConfigured || !stripeCustomerId) {
+      return NextResponse.json(
+        { error: !isStripeConfigured ? "Stripe billing is not configured on the server." : "No billing customer found." },
+        { status: !isStripeConfigured ? 503 : 400 }
+      );
     }
 
     // 4. Real Stripe Billing Portal Session

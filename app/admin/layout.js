@@ -30,6 +30,22 @@ const ROUTE_META = {
     title: "Charity Management",
     sub: "Add, edit, verify, and manage partner charities and campaigns.",
   },
+  "/admin/subscriptions": {
+    title: "Subscription Management",
+    sub: "Monitor active memberships, billing cycles, past-due and cancelled plans.",
+  },
+  "/admin/payments": {
+    title: "Payments & Donations Ledger",
+    sub: "Inspect verified subscription payments, one-time donations, failures, and refunds.",
+  },
+  "/admin/allocations": {
+    title: "Allocations & Settlement Tracking",
+    sub: "Distinguish donor allocation splits from verified collections and completed distributions.",
+  },
+  "/admin/participation": {
+    title: "Participation Records",
+    sub: "Review impact score activity events and community draw participation.",
+  },
   "/admin/assessments": {
     title: "Viability Intelligence",
     sub: "Inspect ML predictions, Early Funding Viability scores, and SHAP calibration.",

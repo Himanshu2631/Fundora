@@ -16,8 +16,8 @@ class Settings:
         self.API_DESCRIPTION: str = (
             "Explainable AI-Based Campaign Viability Risk and Trust Score Estimation API"
         )
-        self.HOST: str = os.getenv("SAHAYATA_ML_HOST", "127.0.0.1")
-        self.PORT: int = int(os.getenv("SAHAYATA_ML_PORT", "8000"))
+        self.HOST: str = os.getenv("HOST", os.getenv("SAHAYATA_ML_HOST", "0.0.0.0" if os.getenv("PORT") else "127.0.0.1"))
+        self.PORT: int = int(os.getenv("PORT", os.getenv("SAHAYATA_ML_PORT", "8000")))
 
         # CORS settings
         allowed_origins_env = os.getenv("ALLOWED_ORIGINS", "")
@@ -30,6 +30,9 @@ class Settings:
                 "http://localhost:8000",
                 "http://127.0.0.1:8000",
             ]
+
+        # Optional shared-secret authentication for Vercel -> FastAPI calls
+        self.ML_API_KEY: str = os.getenv("ML_API_KEY", "").strip()
 
         # Artifact locations
         base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))

@@ -17,6 +17,7 @@ export { IMPACT_ACTIONS };
 export function useImpactScores() {
   const { user } = useAuth();
   const [scores, setScores] = useState([]);
+  const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [lastNotification, setLastNotification] = useState(null);
@@ -24,6 +25,7 @@ export function useImpactScores() {
   const fetchScores = useCallback(async () => {
     if (!user) {
       setScores([]);
+      setSummary(null);
       setLoading(false);
       return;
     }
@@ -31,8 +33,15 @@ export function useImpactScores() {
     setLoading(true);
     setError(null);
     try {
-      const data = await getUserImpactScores(user.id);
-      setScores(data || []);
+      const res = await fetch("/api/impact/summary", { cache: "no-store" });
+      if (res.ok) {
+        const json = await res.json();
+        setSummary(json.data || null);
+        setScores(json.data?.ledger || []);
+      } else {
+        const data = await getUserImpactScores(user.id);
+        setScores(data || []);
+      }
     } catch (err) {
       console.error("useImpactScores: Failed to fetch impact scores:", err);
       setError(err.message || "Failed to load impact scores");
@@ -100,9 +109,12 @@ export function useImpactScores() {
    * Every registered user starts at 0 if no events exist.
    */
   const totalImpactScore = useMemo(() => {
+    if (summary?.allTimeTotal !== undefined) return summary.allTimeTotal;
     if (!scores || scores.length === 0) return 0;
-    return scores.reduce((sum, s) => sum + (parseInt(s.score, 10) || 0), 0);
-  }, [scores]);
+    return Math.max(0, scores.reduce((sum, s) => sum + (parseInt(s.points_awarded ?? s.score, 10) || 0), 0));
+  }, [scores, summary]);
+
+  const monthlyTotal = summary?.monthlyTotal ?? 0;
 
   /**
    * High-level action award dispatcher with duplicate prevention & notification payload.
@@ -241,6 +253,8 @@ export function useImpactScores() {
     scores,
     impactScores: scores,
     impactEvents: scores,
+    summary,
+    monthlyTotal,
     totalImpactScore,
     loading,
     error,

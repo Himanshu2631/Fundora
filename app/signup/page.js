@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useEffect, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, Sparkles, Check, AlertCircle, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -54,15 +55,24 @@ const STEPS = [
   },
 ];
 
-export default function Signup() {
+function SignupContent() {
+  const searchParams = useSearchParams();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [referralCode, setReferralCode] = useState("");
   const [selectedTier, setSelectedTier] = useState("advocate");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
   const { signUp } = useAuth();
+
+  useEffect(() => {
+    const refParam = searchParams.get("ref");
+    if (refParam && refParam.trim()) {
+      setReferralCode(refParam.trim().toUpperCase());
+    }
+  }, [searchParams]);
 
   const tiers = [
     {
@@ -112,15 +122,55 @@ export default function Signup() {
     setIsLoading(false);
 
     if (!result.success) {
-      if (result.message?.toLowerCase().includes("password")) {
+      const lower = (result.message || "").toLowerCase();
+      if (lower.includes("password")) {
         setErrorMsg("Password must contain at least 6 characters.");
+      } else if (lower.includes("rate limit")) {
+        setErrorMsg("Email signup rate limit reached on Supabase's built-in mailer (2 emails/hour on Free tier). Wait a few minutes, or disable 'Confirm email' in Supabase Auth > Providers > Email for local staging testing.");
       } else {
         setErrorMsg(result.message || "Failed to create account. Please try again.");
       }
       return;
     }
 
-    setSuccessMsg("Registration initiated! Please check your email to verify your address.");
+    const cleanReferral = referralCode.trim().toUpperCase();
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem("fundora-pending-tier", selectedTier);
+        if (cleanReferral) {
+          localStorage.setItem("fundora-pending-referral", cleanReferral);
+        }
+      } catch {}
+    }
+
+    if (result.data?.session) {
+      if (cleanReferral) {
+        try {
+          const refRes = await fetch("/api/impact/referrals", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ referralCode: cleanReferral }),
+          });
+          if (refRes.status < 500) {
+            localStorage.removeItem("fundora-pending-referral");
+          }
+        } catch {}
+      }
+      try {
+        const res = await fetch("/api/stripe/checkout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ priceId: `price_${selectedTier}_monthly`, mode: "subscription" }),
+        });
+        const checkoutData = await res.json().catch(() => ({}));
+        if (res.ok && checkoutData.url) {
+          window.location.href = checkoutData.url;
+          return;
+        }
+      } catch {}
+    }
+
+    setSuccessMsg(`Registration initiated for ${selectedTier.toUpperCase()} tier! Please check your email to verify your address.`);
     setName("");
     setEmail("");
     setPassword("");
@@ -311,6 +361,16 @@ export default function Signup() {
                 className="focus:ring-1 focus:ring-[#C4A054]/20"
               />
 
+              <Input
+                type="text"
+                label="Referral Code (Optional)"
+                value={referralCode}
+                onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                placeholder="FDR-XXXXXXXX"
+                id="signup-referral"
+                className="focus:ring-1 focus:ring-[#C4A054]/20 font-mono uppercase"
+              />
+
               {/* Subscription Tier Picker */}
               <div className="space-y-3">
                 <label className="text-[10px] font-bold uppercase tracking-wider text-white/80 block">
@@ -377,5 +437,19 @@ export default function Signup() {
       </section>
 
     </div>
+  );
+}
+
+export default function Signup() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#060C0A] flex items-center justify-center text-xs text-[#8A9690]">
+          Loading registration...
+        </div>
+      }
+    >
+      <SignupContent />
+    </Suspense>
   );
 }

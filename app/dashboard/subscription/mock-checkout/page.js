@@ -1,21 +1,11 @@
 "use client";
 
 import { useSearchParams, useRouter } from "next/navigation";
-import { useState, useEffect, Suspense } from "react";
+import { useState, Suspense } from "react";
 import { motion } from "framer-motion";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import {
-  Lock,
-  CreditCard,
-  ShieldCheck,
-  CheckCircle2,
-  ArrowRight,
-  ArrowLeft,
-  Sparkles,
-  AlertTriangle
-} from "lucide-react";
-import { useImpactScores } from "@/hooks/useImpactScores";
+import { ArrowRight, ArrowLeft, Sparkles, AlertTriangle, Lock, CreditCard, ShieldCheck, CheckCircle2 } from "lucide-react";
 
 const PLAN_MAP = {
   price_scout_monthly: { name: "Eco Scout", price: "₹499.00", cycle: "monthly", desc: "Automate contributions targeting forest preservation." },
@@ -25,53 +15,71 @@ const PLAN_MAP = {
   price_builder_monthly: { name: "Legacy Builder", price: "₹4,999.00", cycle: "monthly", desc: "Sponsor advanced STEM fellowships and emergency grids." },
   price_builder_yearly: { name: "Legacy Builder", price: "₹47,988.00", cycle: "yearly", desc: "Sponsor advanced STEM fellowships and emergency grids." },
 };
-
 function MockCheckoutForm() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const mode = searchParams.get("mode") === "payment" ? "payment" : "subscription";
   const priceId = searchParams.get("price_id") || "price_scout_monthly";
-  const { awardActionPoints } = useImpactScores();
+  const rawAmount = Number(searchParams.get("amount") || 500);
+  const charityId = searchParams.get("charity_id") || null;
+  const description = searchParams.get("description") || "One-Time Philanthropic Donation";
 
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
   const [cardNumber, setCardNumber] = useState("4242 4242 4242 4242");
   const [expiry, setExpiry] = useState("12/28");
   const [cvc, setCvc] = useState("424");
   const [cardName, setCardName] = useState("Jane Doe");
 
-  const plan = PLAN_MAP[priceId] || {
-    name: priceId.includes("builder") ? "Legacy Builder" : priceId.includes("advocate") ? "Global Advocate" : "Eco Scout",
-    price: priceId.includes("yearly") ? "₹4,788.00" : "₹499.00",
-    cycle: priceId.includes("yearly") ? "yearly" : "monthly",
-    desc: "Vetted charity routing and impact score bonuses."
-  };
+  const plan =
+    mode === "payment"
+      ? {
+          name: description,
+          price: `₹${(Number.isFinite(rawAmount) ? rawAmount : 500).toLocaleString("en-IN")}.00`,
+          cycle: "one-time",
+          desc: charityId ? "Direct one-time donation to selected vetted cause." : "One-time philanthropic contribution.",
+        }
+      : PLAN_MAP[priceId] || {
+          name: priceId.includes("builder") ? "Legacy Builder" : priceId.includes("advocate") ? "Global Advocate" : "Eco Scout",
+          price: priceId.includes("yearly") ? "₹4,788.00" : "₹499.00",
+          cycle: priceId.includes("yearly") ? "yearly" : "monthly",
+          desc: "Vetted charity routing and impact score bonuses.",
+        };
 
   const handlePay = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setErrorMsg("");
     try {
+      const payload =
+        mode === "payment"
+          ? { action: "donate", amount: rawAmount, charityId, description }
+          : { priceId };
+
       const response = await fetch("/api/stripe/mock-complete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ priceId }),
+        body: JSON.stringify(payload),
       });
+
+      const data = await response.json().catch(() => ({}));
 
       if (response.ok) {
         setSuccess(true);
-        try {
-          await awardActionPoints("start_membership");
-        } catch (evtErr) {
-          console.warn("Failed to trigger start_membership points in client:", evtErr);
-        }
         setTimeout(() => {
-          router.push(`/dashboard/subscription/success?session_id=mock-session-${Math.random().toString(36).substring(2, 10)}`);
-        }, 1500);
+          const nextUrl =
+            mode === "payment"
+              ? `/dashboard/billing`
+              : `/dashboard/subscription/success?session_id=mock-session-${Math.random().toString(36).substring(2, 10)}`;
+          router.push(nextUrl);
+        }, 1200);
       } else {
-        alert("Simulated transaction failed. Please check the logs.");
+        setErrorMsg(data.error || "Simulated transaction failed. Please check the logs.");
       }
     } catch (err) {
       console.error(err);
-      alert("Simulated payment connection failed.");
+      setErrorMsg("Simulated payment connection failed.");
     } finally {
       setLoading(false);
     }
@@ -79,7 +87,6 @@ function MockCheckoutForm() {
 
   return (
     <div className="min-h-screen bg-[#070D0B] text-foreground flex flex-col justify-between">
-      {/* Top Header Bar */}
       <header className="border-b border-border/40 bg-card/25 backdrop-blur-md px-6 py-4">
         <div className="max-w-6xl mx-auto flex items-center justify-between">
           <button
@@ -96,17 +103,17 @@ function MockCheckoutForm() {
         </div>
       </header>
 
-      {/* Main Grid */}
       <main className="flex-1 max-w-5xl w-full mx-auto px-6 py-12 md:py-16 grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-12 items-start">
-        {/* Left Side: Summary */}
         <section className="md:col-span-5 space-y-6">
           <div>
-            <span className="text-[10px] text-accent uppercase font-bold tracking-wider block mb-1">Sahayata Subscription</span>
+            <span className="text-[10px] text-accent uppercase font-bold tracking-wider block mb-1">
+              {mode === "payment" ? "Sahayata One-Time Donation" : "Sahayata Subscription"}
+            </span>
             <h1 className="font-heading text-2xl font-extrabold tracking-tight text-foreground">
               Review your checkout details
             </h1>
             <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
-              You are subscribing using Stripe Sandboxed Simulator. No real funds will be transferred.
+              You are checking out using Stripe Sandboxed Simulator. No real funds will be transferred.
             </p>
           </div>
 
@@ -114,7 +121,9 @@ function MockCheckoutForm() {
             <div className="absolute top-0 left-0 w-full h-[3px] bg-accent" />
             <div className="flex justify-between items-start mb-4">
               <div>
-                <h3 className="font-heading text-sm font-extrabold text-foreground">{plan.name} Plan</h3>
+                <h3 className="font-heading text-sm font-extrabold text-foreground">
+                  {mode === "payment" ? plan.name : `${plan.name} Plan`}
+                </h3>
                 <p className="text-[10px] text-muted-foreground mt-0.5">{plan.desc}</p>
               </div>
               <Badge variant="accent" className="capitalize text-[9px] font-bold">
@@ -141,12 +150,11 @@ function MockCheckoutForm() {
           <div className="flex items-start gap-2.5 p-3.5 bg-yellow-500/10 border border-yellow-500/20 text-yellow-500 rounded-xl text-[11px] leading-relaxed">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             <p>
-              <strong>Sandbox Environment:</strong> This interface is rendering because standard Stripe configurations are set to mock. Entering fake payment data is safe.
+              <strong>Sandbox Environment:</strong> This interface is rendering because Stripe is in test/mock mode.
             </p>
           </div>
         </section>
 
-        {/* Right Side: Credit Card Form */}
         <section className="md:col-span-7">
           <Card className="p-6 md:p-8 border border-border/70 bg-card shadow-lg relative">
             {success ? (
@@ -172,12 +180,17 @@ function MockCheckoutForm() {
                     <CreditCard className="w-4 h-4 text-accent" /> Payment Method
                   </h2>
                   <p className="text-xs text-muted-foreground">
-                    Enter credit card credentials to finalize setup.
+                    Enter test card credentials to finalize transaction.
                   </p>
                 </div>
 
+                {errorMsg && (
+                  <div className="p-3 bg-destructive/10 border border-destructive/25 text-destructive text-xs rounded-xl">
+                    {errorMsg}
+                  </div>
+                )}
+
                 <div className="space-y-4">
-                  {/* Card Name */}
                   <div className="space-y-1.5">
                     <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">
                       Name on Card
@@ -192,7 +205,6 @@ function MockCheckoutForm() {
                     />
                   </div>
 
-                  {/* Card Number */}
                   <div className="space-y-1.5">
                     <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">
                       Card Number
@@ -210,7 +222,6 @@ function MockCheckoutForm() {
                     </div>
                   </div>
 
-                  {/* Expiry / CVC Row */}
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-1.5">
                       <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">
@@ -261,7 +272,6 @@ function MockCheckoutForm() {
         </section>
       </main>
 
-      {/* Footer */}
       <footer className="border-t border-border/40 py-6 bg-card/10 text-center text-[10px] text-muted-foreground">
         <div className="max-w-6xl mx-auto px-6">
           Sahayata Mock Billing Systems. Stripe and the Stripe Logo are trademarks of Stripe, Inc.
@@ -271,11 +281,11 @@ function MockCheckoutForm() {
   );
 }
 
-// Simple Badge component defined locally to guarantee dependency safety
 function Badge({ children, variant }) {
-  const styles = variant === "accent"
-    ? "bg-accent/15 border border-accent/25 text-accent"
-    : "bg-secondary text-secondary-foreground";
+  const styles =
+    variant === "accent"
+      ? "bg-accent/15 border border-accent/25 text-accent"
+      : "bg-secondary text-secondary-foreground";
   return (
     <span className={`text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${styles}`}>
       {children}
@@ -285,11 +295,13 @@ function Badge({ children, variant }) {
 
 export default function MockCheckoutPage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen bg-[#070D0B] text-foreground flex items-center justify-center text-xs animate-pulse">
-        Initializing secure mock transaction gateway...
-      </div>
-    }>
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#070D0B] text-foreground flex items-center justify-center text-xs animate-pulse">
+          Initializing secure mock transaction gateway...
+        </div>
+      }
+    >
       <MockCheckoutForm />
     </Suspense>
   );

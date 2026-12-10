@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -55,29 +55,12 @@ const itemVariants = {
 
 const PLAN_LABELS = { scout: "Eco Scout", advocate: "Global Advocate", builder: "Legacy Builder" };
 
-const generateUsers = () => [
-  { id: "USR-001", name: "Marcus Klein", email: "marcus.k@email.com", role: "user", plan: "advocate", score: 490, joinedAt: "2025-11-18", status: "active", scores: 5, charities: 2, certificates: 3 },
-  { id: "USR-002", name: "Elena Rodriguez", email: "elena.r@email.com", role: "user", plan: "builder", score: 420, joinedAt: "2025-12-05", status: "active", scores: 4, charities: 3, certificates: 5 },
-  { id: "USR-003", name: "Yuki Shimizu", email: "yuki.s@email.com", role: "user", plan: "scout", score: 380, joinedAt: "2026-01-14", status: "active", scores: 5, charities: 1, certificates: 1 },
-  { id: "USR-004", name: "Admin Sahayata", email: "admin@fundora.io", role: "admin", plan: "builder", score: 1200, joinedAt: "2025-10-01", status: "active", scores: 5, charities: 4, certificates: 8 },
-  { id: "USR-005", name: "Hiroshi Tanaka", email: "hiroshi.t@email.com", role: "user", plan: "advocate", score: 310, joinedAt: "2026-02-20", status: "active", scores: 3, charities: 2, certificates: 2 },
-  { id: "USR-006", name: "Sarah Chen", email: "sarah.c@email.com", role: "user", plan: "scout", score: 180, joinedAt: "2026-03-10", status: "active", scores: 2, charities: 1, certificates: 1 },
-  { id: "USR-007", name: "David Okafor", email: "david.o@email.com", role: "user", plan: null, score: 0, joinedAt: "2026-04-22", status: "inactive", scores: 0, charities: 0, certificates: 0 },
-  { id: "USR-008", name: "Maya Patel", email: "maya.p@email.com", role: "user", plan: "advocate", score: 275, joinedAt: "2026-03-28", status: "active", scores: 3, charities: 2, certificates: 2 },
-  { id: "USR-009", name: "Lucas Ferreira", email: "lucas.f@email.com", role: "user", plan: "scout", score: 140, joinedAt: "2026-04-05", status: "suspended", scores: 1, charities: 0, certificates: 0 },
-  { id: "USR-010", name: "Amara Diallo", email: "amara.d@email.com", role: "user", plan: "builder", score: 520, joinedAt: "2025-11-30", status: "active", scores: 5, charities: 3, certificates: 6 },
-  { id: "USR-011", name: "Liam O'Brien", email: "liam.o@email.com", role: "user", plan: "advocate", score: 340, joinedAt: "2026-01-22", status: "active", scores: 4, charities: 2, certificates: 3 },
-  { id: "USR-012", name: "Nina Petrov", email: "nina.p@email.com", role: "user", plan: "scout", score: 95, joinedAt: "2026-05-10", status: "active", scores: 1, charities: 1, certificates: 1 },
-  { id: "USR-013", name: "Carlos Mendez", email: "carlos.m@email.com", role: "user", plan: null, score: 0, joinedAt: "2026-05-28", status: "inactive", scores: 0, charities: 0, certificates: 0 },
-  { id: "USR-014", name: "Aiko Yamamoto", email: "aiko.y@email.com", role: "user", plan: "advocate", score: 260, joinedAt: "2026-02-14", status: "active", scores: 3, charities: 1, certificates: 2 },
-  { id: "USR-015", name: "James Whitfield", email: "james.w@email.com", role: "user", plan: "builder", score: 480, joinedAt: "2025-12-18", status: "suspended", scores: 5, charities: 2, certificates: 4 },
-  { id: "USR-016", name: "Fatima Al-Hassan", email: "fatima.a@email.com", role: "user", plan: "scout", score: 210, joinedAt: "2026-03-02", status: "active", scores: 2, charities: 1, certificates: 1 },
-];
-
 const ITEMS_PER_PAGE = 8;
 
 export default function AdminUsersPage() {
-  const [users, setUsers] = useState(generateUsers);
+  const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [roleFilter, setRoleFilter] = useState("all");
@@ -87,6 +70,32 @@ export default function AdminUsersPage() {
   const [selectedUser, setSelectedUser] = useState(null);
   const [actionLoading, setActionLoading] = useState({});
   const [actionFeedback, setActionFeedback] = useState(null);
+
+  const loadUsers = async () => {
+    try {
+      setLoading(true);
+      setLoadError(null);
+      const res = await fetch("/api/admin/users", { cache: "no-store" });
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error || "Failed to load users");
+      setUsers(
+        (payload.data || []).map((u) => ({
+          ...u,
+          scores: u.scoreEventsCount || 0,
+          charities: u.charitiesCount || 0,
+          certificates: u.verifiedPaidInr > 0 ? 1 : 0,
+        }))
+      );
+    } catch (err) {
+      setLoadError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadUsers();
+  }, []);
 
   const handleSort = (field) => {
     if (sortBy === field) {
@@ -147,36 +156,72 @@ export default function AdminUsersPage() {
   };
 
   // ── Actions ──
-  const handleSuspend = (userId) => {
+  const handleSuspend = async (userId) => {
     setActionLoading((prev) => ({ ...prev, [userId]: "suspend" }));
-    setTimeout(() => {
+    try {
+      const res = await fetch(`/api/admin/users/${userId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ account_status: "suspended" }),
+      });
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error || "Failed to suspend user");
       setUsers((prev) => prev.map((u) => u.id === userId ? { ...u, status: "suspended" } : u));
-      setActionLoading((prev) => ({ ...prev, [userId]: null }));
       setActionFeedback({ type: "success", message: `User ${userId} has been suspended.` });
       if (selectedUser?.id === userId) setSelectedUser((prev) => ({ ...prev, status: "suspended" }));
       setTimeout(() => setActionFeedback(null), 4000);
-    }, 600);
+    } catch (err) {
+      setLoadError(err.message);
+    } finally {
+      setActionLoading((prev) => ({ ...prev, [userId]: null }));
+    }
   };
 
-  const handleReactivate = (userId) => {
+  const handleReactivate = async (userId) => {
     setActionLoading((prev) => ({ ...prev, [userId]: "reactivate" }));
-    setTimeout(() => {
+    try {
+      const res = await fetch(`/api/admin/users/${userId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ account_status: "active" }),
+      });
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error || "Failed to reactivate user");
       setUsers((prev) => prev.map((u) => u.id === userId ? { ...u, status: "active" } : u));
-      setActionLoading((prev) => ({ ...prev, [userId]: null }));
       setActionFeedback({ type: "success", message: `User ${userId} has been reactivated.` });
       if (selectedUser?.id === userId) setSelectedUser((prev) => ({ ...prev, status: "active" }));
       setTimeout(() => setActionFeedback(null), 4000);
-    }, 600);
+    } catch (err) {
+      setLoadError(err.message);
+    } finally {
+      setActionLoading((prev) => ({ ...prev, [userId]: null }));
+    }
   };
 
   // ── Stats ──
   const activeCount = users.filter((u) => u.status === "active").length;
   const suspendedCount = users.filter((u) => u.status === "suspended").length;
-  const inactiveCount = users.filter((u) => u.status === "inactive").length;
-  const adminCount = users.filter((u) => u.role === "admin").length;
+  const recentCount = users.filter((u) => {
+    if (!u.joinedAt) return false;
+    return Date.now() - new Date(u.joinedAt).getTime() <= 30 * 24 * 60 * 60 * 1000;
+  }).length;
+
+  if (loading) {
+    return (
+      <div className="p-6 md:p-8 flex items-center justify-center min-h-[60vh]">
+        <Loader2 className="w-6 h-6 animate-spin text-accent" />
+      </div>
+    );
+  }
 
   return (
     <div className="p-6 md:p-8 space-y-8 max-w-7xl mx-auto">
+      {loadError && (
+        <Alert variant="destructive">
+          <AlertTitle>Error</AlertTitle>
+          <AlertDescription>{loadError}</AlertDescription>
+        </Alert>
+      )}
       <motion.div
         initial="hidden"
         animate="visible"
@@ -189,7 +234,7 @@ export default function AdminUsersPage() {
             { label: "Total Users", value: String(users.length), icon: Users, color: "text-blue-400", bg: "bg-blue-500/10" },
             { label: "Active", value: String(activeCount), icon: CheckCircle, color: "text-emerald-400", bg: "bg-emerald-500/10" },
             { label: "Suspended", value: String(suspendedCount), icon: Ban, color: "text-red-400", bg: "bg-red-500/10" },
-            { label: "New This Month", value: "+47", icon: UserPlus, color: "text-amber-400", bg: "bg-amber-500/10" },
+            { label: "New This Month", value: String(recentCount), icon: UserPlus, color: "text-amber-400", bg: "bg-amber-500/10" },
           ].map((stat, i) => (
             <Card key={i} className="p-4 bg-[#0A1C16] border-[#162520]">
               <div className="flex items-center gap-3">

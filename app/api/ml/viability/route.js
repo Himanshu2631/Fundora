@@ -1,10 +1,49 @@
-import { NextResponse } from "next/server";
-import { predictCampaignViability } from "@/lib/ml/fastapi";
+import { NextResponse } from "next/server.js";
+import { predictCampaignViability } from "../../../../lib/ml/fastapi.js";
+import { verifyAdminUser } from "../../../../lib/ml/adminAssessmentService.js";
+import { createServer } from "../../../../lib/supabase-server.js";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * POST /api/ml/viability
+ *
+ * Dedicated ML bridge endpoint. Protected by strict server-side administrator check.
+ */
 export async function POST(request) {
   try {
+    const cookieStore = request?.cookies;
+    let supabaseClient = request?.supabaseClient;
+    if (!supabaseClient) {
+      try {
+        supabaseClient = await createServer(cookieStore);
+      } catch (clientErr) {
+        console.warn("[ML Route Auth] Error initializing Supabase client:", clientErr.message);
+      }
+    }
+
+    if (!supabaseClient) {
+      return NextResponse.json(
+        { error: "Unauthorized: Authentication required." },
+        { status: 401 }
+      );
+    }
+
+    try {
+      await verifyAdminUser(supabaseClient);
+    } catch (authErr) {
+      if (authErr?.statusCode === 401 || authErr?.code === "UNAUTHORIZED") {
+        return NextResponse.json(
+          { error: "Unauthorized: Authentication required." },
+          { status: 401 }
+        );
+      }
+      return NextResponse.json(
+        { error: "Forbidden: Administrator privileges required." },
+        { status: 403 }
+      );
+    }
+
     let payload;
     try {
       payload = await request.json();

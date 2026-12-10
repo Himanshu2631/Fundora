@@ -33,25 +33,46 @@ const itemVariants = {
 };
 
 const QUICK_ACTIONS = [
-  { label: "User Management", href: "/admin/users", icon: Users, desc: "View profiles, manage impact scores and subscriptions" },
-  { label: "Charity Management", href: "/admin/charities", icon: Heart, desc: "Add, verify, and manage partner NGO campaigns" },
-  { label: "Viability Assessments", href: "/admin/assessments", icon: Sparkles, desc: "Inspect ML predictions & SHAP calibration factors" },
+  { label: "User Management", href: "/admin/users", icon: Users, desc: "View profiles, account status and subscriptions" },
+  { label: "Charity Management", href: "/admin/charities", icon: Heart, desc: "Add, verify, approve, and manage partner NGOs" },
+  { label: "Subscriptions", href: "/admin/subscriptions", icon: TrendingUp, desc: "Monitor active tiers, renewals & past-due accounts" },
+  { label: "Payments Ledger", href: "/admin/payments", icon: DollarSign, desc: "Audit verified subscriptions, one-time gifts & refunds" },
+  { label: "Allocations & Settlements", href: "/admin/allocations", icon: Activity, desc: "Review planned splits & settle charity distributions" },
+  { label: "Participation Records", href: "/admin/participation", icon: Award, desc: "Inspect impact events and community draw participation" },
   { label: "Reports & Analytics", href: "/admin/analytics", icon: BarChart3, desc: "Explore giving volume, conversion rates & growth" },
 ];
 
-const PLAN_LABELS = { scout: "Eco Scout", advocate: "Global Advocate", builder: "Legacy Builder" };
-
 export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState({
+    totalUsers: 0,
+    activeSubscribers: 0,
+    mrrInr: 0,
+    verifiedCollectedInr: 0,
+    totalCharities: 0,
+    totalAssessments: 0,
+  });
   const [data, setData] = useState({
     profiles: [],
-    subscriptions: [],
     charities: [],
     assessments: [],
   });
 
   const fetchDashboardData = async () => {
     try {
+      const res = await fetch("/api/admin/stats", { cache: "no-store" });
+      if (res.ok) {
+        const payload = await res.json();
+        if (payload.stats) setStats(payload.stats);
+        setData({
+          profiles: payload.recentProfiles || [],
+          charities: payload.recentCharities || [],
+          assessments: payload.recentAssessments || [],
+        });
+        return;
+      }
+
+      // Fallback if direct client query is needed
       const supabase = createClient();
       const [
         { data: profiles },
@@ -62,14 +83,23 @@ export default function AdminDashboard() {
         supabase.from("profiles").select("*"),
         supabase.from("subscriptions").select("*"),
         supabase.from("charities").select("*"),
-        supabase.from("ml_assessments").select("*"),
+        supabase.from("campaign_viability_assessments").select("*"),
       ]);
 
       setData({
         profiles: profiles || [],
-        subscriptions: subscriptions || [],
         charities: charities || [],
         assessments: assessments || [],
+      });
+      const planPrices = { scout: 499, advocate: 1299, builder: 4999 };
+      const activeSubs = (subscriptions || []).filter(s => s.status === "active" || s.status === "trialing");
+      setStats({
+        totalUsers: (profiles || []).length,
+        activeSubscribers: activeSubs.length,
+        mrrInr: activeSubs.reduce((sum, s) => sum + (planPrices[(s.plan_type || s.plan_name || "").toLowerCase()] || 0), 0),
+        verifiedCollectedInr: 0,
+        totalCharities: (charities || []).length,
+        totalAssessments: (assessments || []).length,
       });
     } catch (err) {
       console.error("Error loading dashboard indicators:", err);
@@ -82,42 +112,14 @@ export default function AdminDashboard() {
     fetchDashboardData();
   }, []);
 
-  // ─── PRD KPI Metrics ───────────────────────────────────────────────────────
-  const metrics = useMemo(() => {
-    // Total Users
-    const totalUsers = data.profiles.length;
-
-    // Monthly Giving (MRR from active subscriptions)
-    const planPrices = { scout: 10, advocate: 25, builder: 100 };
-    const monthlyGiving = data.subscriptions
-      .filter(s => s.status === "active" || s.status === "trialing")
-      .reduce((sum, s) => {
-        const planKey = (s.plan_type || s.plan_name || "").toLowerCase();
-        return sum + (planPrices[planKey] || 0);
-      }, 0);
-
-    // Charity Contribution Totals (sum of raised field across all charities)
-    const charityContributions = data.charities.reduce((sum, c) => {
-      const raw = (c.raised || "").replace(/[₹$,]/g, "");
-      return sum + (parseFloat(raw) || 0);
-    }, 0);
-
-    const activeSubscribers = data.subscriptions.filter(
-      s => s.status === "active" || s.status === "trialing"
-    ).length;
-
-    const totalCharities = data.charities.length;
-    const totalAssessments = data.assessments.length;
-
-    return {
-      totalUsers,
-      monthlyGiving,
-      charityContributions,
-      activeSubscribers,
-      totalCharities,
-      totalAssessments,
-    };
-  }, [data]);
+  const metrics = useMemo(() => ({
+    totalUsers: stats.totalUsers || data.profiles.length,
+    monthlyGiving: stats.mrrInr || 0,
+    charityContributions: stats.verifiedCollectedInr || 0,
+    activeSubscribers: stats.activeSubscribers || 0,
+    totalCharities: stats.totalCharities || data.charities.length,
+    totalAssessments: stats.totalAssessments || data.assessments.length,
+  }), [stats, data]);
 
   // ─── Recent Activity Feed ────────────────────────────────────────────────
   const activities = useMemo(() => {
@@ -223,15 +225,15 @@ export default function AdminDashboard() {
             },
             {
               label: "Monthly Giving (MRR)",
-              value: `$${metrics.monthlyGiving.toLocaleString()}`,
+              value: `₹${metrics.monthlyGiving.toLocaleString("en-IN")}`,
               icon: DollarSign,
               color: "text-emerald-400",
               bg: "bg-emerald-500/10",
               sub: `From active subscriptions`,
             },
             {
-              label: "Charity Impact",
-              value: `$${metrics.charityContributions.toLocaleString()}`,
+              label: "Verified Collected",
+              value: `₹${metrics.charityContributions.toLocaleString("en-IN")}`,
               icon: Heart,
               color: "text-purple-400",
               bg: "bg-purple-500/10",

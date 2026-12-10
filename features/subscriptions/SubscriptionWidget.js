@@ -1,18 +1,21 @@
 "use client";
 
 import { useSubscription, PLAN_DETAILS as plans } from "@/hooks/useSubscription";
+import { useAuth } from "@/hooks/useAuth";
+import { getUserPayments } from "@/services/subscriptionService";
+import { getNetPaymentAmount, isVerifiedRealPayment } from "@/lib/payments";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { LoadingState } from "@/components/ui/loading-state";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
-import { 
-  ShieldCheck, 
-  Calendar, 
-  XCircle, 
-  CreditCard, 
-  AlertCircle, 
+import {
+  ShieldCheck,
+  Calendar,
+  XCircle,
+  CreditCard,
+  AlertCircle,
   AlertTriangle,
   Clock,
   Sparkles,
@@ -20,10 +23,28 @@ import {
   RefreshCw,
   Check
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 export default function SubscriptionWidget() {
+  const { user } = useAuth();
   const { subscription, status, loading, error, subscribe, cancel, reactivate, openPortal, update } = useSubscription();
+  const [verifiedPayments, setVerifiedPayments] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    if (!user?.id) {
+      setVerifiedPayments([]);
+      return;
+    }
+    getUserPayments(user.id)
+      .then((rows) => {
+        if (active) setVerifiedPayments(rows || []);
+      })
+      .catch(() => { });
+    return () => {
+      active = false;
+    };
+  }, [user?.id, subscription?.status]);
   const [actionLoading, setActionLoading] = useState(false);
   const [actionError, setActionError] = useState(null);
   const [isCancelModalOpen, _setIsCancelModalOpen] = useState(false);
@@ -51,7 +72,7 @@ export default function SubscriptionWidget() {
     const now = new Date();
     const diffTime = Math.abs(now - created);
     const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-    
+
     if (diffDays === 0) {
       return "Started today";
     }
@@ -60,7 +81,7 @@ export default function SubscriptionWidget() {
     }
     const diffMonths = Math.floor(diffDays / 30);
     const remainingDays = diffDays % 30;
-    
+
     if (diffMonths < 12) {
       return `${diffMonths} ${diffMonths === 1 ? "month" : "months"}${remainingDays > 0 ? ` and ${remainingDays} ${remainingDays === 1 ? "day" : "days"}` : ""}`;
     }
@@ -183,15 +204,9 @@ export default function SubscriptionWidget() {
 
   const monthlyPrice = plans[planType]?.price || 0;
 
-  const getMonthsSince = (dateStr) => {
-    if (!dateStr) return 1;
-    const start = new Date(dateStr);
-    const now = new Date();
-    const diffMonths = (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth());
-    return Math.max(1, diffMonths + 1);
-  };
-  const totalMonths = getMonthsSince(subscription?.created_at);
-  const totalContributions = totalMonths * monthlyPrice;
+  const succeededPayments = verifiedPayments.filter((p) => isVerifiedRealPayment(p));
+  const totalMonths = Math.max(1, succeededPayments.filter((p) => p.payment_type !== "one_time_donation").length || 0);
+  const totalContributions = succeededPayments.reduce((sum, p) => sum + getNetPaymentAmount(p), 0);
 
   const multiplier = planType === "builder" ? "10x" : planType === "advocate" ? "3x" : "1x";
   const activeEntries = planType === "builder" ? "10 Entries" : planType === "advocate" ? "3 Entries" : "1 Entry";
@@ -220,11 +235,11 @@ export default function SubscriptionWidget() {
   };
   const milestone = getMilestoneProgress(subscription?.created_at);
 
-  const cardBorderClass = isBuilder 
+  const cardBorderClass = isBuilder
     ? "border-[#C4A054] shadow-[0_0_35px_rgba(196,160,84,0.18)] bg-gradient-to-br from-[#0C1511] via-[#0A1C16] to-[#040D09]"
     : isAdvocate
-    ? "border-emerald-500/40 shadow-[0_0_20px_rgba(16,185,129,0.06)] bg-gradient-to-br from-[#061511] via-[#081712] to-[#040D09]"
-    : "border-border/60 bg-card";
+      ? "border-emerald-500/40 shadow-[0_0_20px_rgba(16,185,129,0.06)] bg-gradient-to-br from-[#061511] via-[#081712] to-[#040D09]"
+      : "border-border/60 bg-card";
 
   return (
     <div className="space-y-6">
@@ -287,12 +302,12 @@ export default function SubscriptionWidget() {
             {/* Grid of Metric Cards */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-6">
               {[
-                { label: "Total Contributions", value: `₹${totalContributions.toLocaleString("en-IN")}`, desc: `${totalMonths} billing cycles` },
+                { label: "Verified Contributions", value: `₹${totalContributions.toLocaleString("en-IN")}`, desc: `${succeededPayments.length} verified payment(s)` },
                 { label: "Reward Multiplier", value: multiplier, desc: "On reward draws" },
                 { label: "Active Draw Entries", value: activeEntries, desc: "In upcoming pools" },
                 { label: "Impact Score Increment", value: impactScoreRate, desc: "Points added monthly" },
                 { label: "Membership Since", value: new Date(subscription.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }), desc: "Date activated" },
-                { label: "Audited Routing", value: "100.0% Verified", desc: "Cryptographically signed" },
+                { label: "Tracking Status", value: "Allocation Ledger", desc: "Tracked in Billing" },
               ].map((metric, i) => (
                 <div key={i} className="p-3 bg-secondary/5 border border-border/10 rounded-xl hover:border-accent/20 transition-all flex flex-col justify-between group">
                   <span className="text-[9px] uppercase font-bold tracking-wider text-muted-foreground/80 group-hover:text-accent transition-colors">{metric.label}</span>
@@ -322,7 +337,7 @@ export default function SubscriptionWidget() {
                   {subscription.card_brand ? `${subscription.card_brand} •••• ${subscription.card_last4}` : "Stripe Card"}
                 </span>
               </div>
-              <button 
+              <button
                 onClick={handleOpenPortal}
                 className="text-[10px] text-accent hover:underline font-extrabold uppercase tracking-wider"
               >
@@ -332,16 +347,16 @@ export default function SubscriptionWidget() {
 
             {/* Buttons */}
             <div className="flex gap-4 pt-4 border-t border-border/20">
-              <Button 
-                onClick={() => setIsUpgradeModalOpen(true)} 
-                variant="accent" 
+              <Button
+                onClick={() => setIsUpgradeModalOpen(true)}
+                variant="accent"
                 className="flex-1 text-xs font-extrabold uppercase tracking-wider h-10 shadow-lg hover:shadow-accent/5"
               >
                 <Sparkles className="w-4 h-4 animate-pulse" /> Change Giving Plan
               </Button>
-              <Button 
-                onClick={() => setIsCancelModalOpen(true)} 
-                variant="outline" 
+              <Button
+                onClick={() => setIsCancelModalOpen(true)}
+                variant="outline"
                 className="flex-1 text-xs font-extrabold uppercase tracking-wider h-10 text-muted-foreground hover:text-white"
               >
                 Cancel Subscription
@@ -409,7 +424,7 @@ export default function SubscriptionWidget() {
                   {subscription.card_brand ? `${subscription.card_brand} •••• ${subscription.card_last4}` : "Stripe Card"}
                 </span>
               </div>
-              <button 
+              <button
                 onClick={handleOpenPortal}
                 className="text-[10px] text-accent hover:underline font-extrabold uppercase tracking-wider"
               >
@@ -418,16 +433,16 @@ export default function SubscriptionWidget() {
             </div>
 
             <div className="pt-4 border-t border-border/30 flex gap-3">
-              <Button 
-                onClick={handleReactivate} 
-                variant="accent" 
+              <Button
+                onClick={handleReactivate}
+                variant="accent"
                 className="flex-1 text-xs font-bold uppercase tracking-wider reactivate-subscription-btn"
               >
                 <RefreshCw className="w-3.5 h-3.5" /> Reactivate Subscription
               </Button>
-              <Button 
-                onClick={() => setIsUpgradeModalOpen(true)} 
-                variant="outline" 
+              <Button
+                onClick={() => setIsUpgradeModalOpen(true)}
+                variant="outline"
                 className="flex-1 text-xs font-bold uppercase tracking-wider text-muted-foreground hover:text-white"
               >
                 Change Plan
@@ -468,7 +483,7 @@ export default function SubscriptionWidget() {
             {/* Grid of Metric Cards */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-6">
               {[
-                { label: "Total Contributions", value: `$${totalContributions.toFixed(2)}`, desc: `${totalMonths} billing cycles` },
+                { label: "Verified Contributions", value: `₹${totalContributions.toLocaleString("en-IN")}`, desc: `${succeededPayments.length} verified payment(s)` },
                 { label: "Membership Duration", value: getMembershipDuration(subscription.created_at), desc: "Active period" },
                 { label: "Last Active On", value: new Date(subscription.renewal_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }), desc: "Expiration date" },
               ].map((metric, i) => (
@@ -481,16 +496,16 @@ export default function SubscriptionWidget() {
             </div>
 
             <div className="pt-4 border-t border-border/30 flex gap-3">
-              <Button 
-                onClick={handleRenew} 
-                variant="accent" 
+              <Button
+                onClick={handleRenew}
+                variant="accent"
                 className="flex-1 text-xs font-bold uppercase tracking-wider"
               >
                 <RefreshCw className="w-3.5 h-3.5" /> Renew Subscription
               </Button>
-              <Button 
-                onClick={() => setIsUpgradeModalOpen(true)} 
-                variant="outline" 
+              <Button
+                onClick={() => setIsUpgradeModalOpen(true)}
+                variant="outline"
                 className="flex-1 text-xs font-bold uppercase tracking-wider text-muted-foreground hover:text-white"
               >
                 Switch Plan
@@ -521,13 +536,12 @@ export default function SubscriptionWidget() {
             {Object.entries(plans).map(([key, p]) => {
               const isRecommended = key === "advocate";
               return (
-                <div 
-                  key={key} 
-                  className={`p-4 rounded-xl border flex flex-col justify-between transition-all hover:scale-[1.02] ${
-                    isRecommended
-                      ? "border-accent bg-accent/[0.03] shadow-md shadow-accent/5"
-                      : "border-border bg-secondary/5 hover:border-border/80"
-                  }`}
+                <div
+                  key={key}
+                  className={`p-4 rounded-xl border flex flex-col justify-between transition-all hover:scale-[1.02] ${isRecommended
+                    ? "border-accent bg-accent/[0.03] shadow-md shadow-accent/5"
+                    : "border-border bg-secondary/5 hover:border-border/80"
+                    }`}
                 >
                   <div>
                     <div className="flex justify-between items-start mb-2">
@@ -539,7 +553,7 @@ export default function SubscriptionWidget() {
                       )}
                     </div>
                     <p className="text-[10px] text-muted-foreground leading-normal mb-3">{p.description}</p>
-                    
+
                     <ul className="space-y-1.5 mb-4">
                       {p.perks?.slice(0, 3).map((perk, i) => (
                         <li key={i} className="flex items-center gap-1.5 text-[9px] text-muted-foreground">
@@ -552,10 +566,10 @@ export default function SubscriptionWidget() {
 
                   <div className="flex items-center justify-between pt-3 border-t border-white/[0.04] mt-auto">
                     <span className="text-xs font-black text-accent">₹{p.price.toLocaleString("en-IN")}/mo</span>
-                    <Button 
-                      onClick={() => handleSubscribe(key)} 
-                      variant={isRecommended ? "accent" : "outline"} 
-                      size="xs" 
+                    <Button
+                      onClick={() => handleSubscribe(key)}
+                      variant={isRecommended ? "accent" : "outline"}
+                      size="xs"
                       className="uppercase font-extrabold tracking-wider text-[8px] h-7 px-3 select-tier-btn"
                     >
                       Select
@@ -583,13 +597,12 @@ export default function SubscriptionWidget() {
             {Object.entries(plans).map(([key, p]) => {
               const isCurrent = subscription?.plan_type === key;
               return (
-                <div 
-                  key={key} 
-                  className={`p-4 border rounded-xl flex flex-col gap-3 transition-all ${
-                    isCurrent 
-                      ? "border-accent bg-accent/5" 
-                      : "border-border hover:border-accent/40 bg-secondary/5"
-                  }`}
+                <div
+                  key={key}
+                  className={`p-4 border rounded-xl flex flex-col gap-3 transition-all ${isCurrent
+                    ? "border-accent bg-accent/5"
+                    : "border-border hover:border-accent/40 bg-secondary/5"
+                    }`}
                 >
                   <div className="flex justify-between items-start">
                     <div>
@@ -604,8 +617,8 @@ export default function SubscriptionWidget() {
 
                   <div className="flex flex-wrap gap-2">
                     {p.perks.map((perk, i) => (
-                      <span 
-                        key={i} 
+                      <span
+                        key={i}
                         className="text-[9px] bg-background/80 text-foreground px-2 py-0.5 border border-border/30 rounded-full font-semibold"
                       >
                         {perk}
@@ -669,7 +682,7 @@ export default function SubscriptionWidget() {
               </p>
             </div>
           </div>
-          
+
           <p className="text-xs text-muted-foreground leading-relaxed">
             Your membership benefits, score points, and verified donation certificates will remain fully active until the end of your billing cycle on:
             <strong className="block text-foreground font-bold mt-1">

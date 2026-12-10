@@ -1,18 +1,21 @@
 import { NextResponse } from "next/server";
 import { createServer } from "@/lib/supabase-server";
-import { stripe, isStripeMock } from "@/lib/stripe";
+import { createAdminClient } from "@/lib/supabase-admin";
+import { stripe, isStripeMock, isStripeConfigured } from "@/lib/stripe";
+import { sendSubscriptionCancelledEmail } from "@/lib/email";
 
-export async function POST(req) {
+export async function POST() {
   try {
-    // 1. Authenticate user
     const supabase = await createServer();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
 
     if (authError || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // 2. Retrieve user subscription
     const { data: subscription, error: subError } = await supabase
       .from("subscriptions")
       .select("*")
@@ -25,38 +28,57 @@ export async function POST(req) {
       return NextResponse.json({ error: "No active subscription found" }, { status: 404 });
     }
 
-    // 3. Mock logic
-    if (isStripeMock || !subscription.stripe_subscription_id) {
-      console.log(`[Stripe Mock] Directly cancelling subscription in database for user: ${user.id}`);
-      
-      const { error: cancelError } = await supabase
+    const adminDb = await createAdminClient();
+    const { data: profile } = await adminDb
+      .from("profiles")
+      .select("email, full_name")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    const notifyCancel = () => {
+      const targetEmail = profile?.email || user.email;
+      if (targetEmail) {
+        sendSubscriptionCancelledEmail(targetEmail, {
+          userName: profile?.full_name || targetEmail.split("@")[0],
+          renewalDate: subscription.renewal_date,
+        }).catch((err) => console.error("Failed sending cancellation email:", err));
+      }
+    };
+
+    if (isStripeMock || (!isStripeConfigured && (!subscription.stripe_subscription_id || subscription.stripe_subscription_id.startsWith("mock-")))) {
+      if (!isStripeMock && !isStripeConfigured) {
+        return NextResponse.json({ error: "Stripe billing is not configured on the server." }, { status: 503 });
+      }
+      const { error: cancelError } = await adminDb
         .from("subscriptions")
         .update({ status: "canceled" })
-        .eq("id", subscription.id);
+        .eq("id", subscription.id)
+        .eq("user_id", user.id);
 
-      if (cancelError) {
-        throw cancelError;
-      }
-
-      return NextResponse.json({ success: true, message: "Mock subscription canceled successfully." });
+      if (cancelError) throw cancelError;
+      notifyCancel();
+      return NextResponse.json({ success: true, message: "Subscription canceled successfully." });
     }
 
-    // 4. Real Stripe cancellation (cancel at period end)
-    console.log(`[Stripe] Setting subscription ${subscription.stripe_subscription_id} to cancel at period end`);
+    if (!isStripeConfigured) {
+      return NextResponse.json({ error: "Stripe billing is not configured on the server." }, { status: 503 });
+    }
+
     await stripe.subscriptions.update(subscription.stripe_subscription_id, {
       cancel_at_period_end: true,
     });
 
-    // Update database status to canceled
-    const { error: dbError } = await supabase
+    const { error: dbError } = await adminDb
       .from("subscriptions")
       .update({ status: "canceled" })
-      .eq("id", subscription.id);
+      .eq("id", subscription.id)
+      .eq("user_id", user.id);
 
     if (dbError) {
       console.error("Failed to update database status after Stripe cancel:", dbError);
     }
 
+    notifyCancel();
     return NextResponse.json({ success: true, message: "Subscription set to cancel at period end." });
   } catch (error) {
     console.error("Error in Stripe Cancel Route:", error);

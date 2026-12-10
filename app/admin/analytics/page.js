@@ -29,39 +29,28 @@ const itemVariants = {
   visible: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 80, damping: 14 } },
 };
 
-const PLAN_PRICES = { scout: 10, advocate: 25, builder: 100 };
-const PLAN_LABELS = { scout: "Eco Scout", advocate: "Global Advocate", builder: "Legacy Builder" };
+import { PLAN_MONTHLY_PRICES as PLAN_PRICES, PLAN_LABELS } from "@/lib/plans";
 
 export default function AdminReportsPage() {
   const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState(null);
   const [data, setData] = useState({
-    profiles: [],
     subscriptions: [],
     charities: [],
-    scores: [],
   });
 
   useEffect(() => {
     const load = async () => {
       try {
-        const supabase = createClient();
-        const [
-          { data: profiles },
-          { data: subscriptions },
-          { data: charities },
-          { data: scores },
-        ] = await Promise.all([
-          supabase.from("profiles").select("*"),
-          supabase.from("subscriptions").select("*"),
-          supabase.from("charities").select("*"),
-          supabase.from("scores").select("*"),
-        ]);
-        setData({
-          profiles: profiles || [],
-          subscriptions: subscriptions || [],
-          charities: charities || [],
-          scores: scores || [],
-        });
+        const res = await fetch("/api/admin/stats", { cache: "no-store" });
+        if (res.ok) {
+          const payload = await res.json();
+          setStats(payload.stats || {});
+          setData({
+            subscriptions: payload.subscriptions || [],
+            charities: payload.charities || [],
+          });
+        }
       } catch (err) {
         console.error("Error loading reports data:", err);
       } finally {
@@ -72,32 +61,17 @@ export default function AdminReportsPage() {
   }, []);
 
   const metrics = useMemo(() => {
-    // Total Users
-    const totalUsers = data.profiles.length;
-
-    // Active Subscriptions
-    const activeSubs = data.subscriptions.filter(
+    const totalUsers = stats?.totalUsers || 0;
+    const activeSubs = (data.subscriptions || []).filter(
       (s) => s.status === "active" || s.status === "trialing"
     );
 
-    // Monthly Giving (MRR from active subscriptions)
-    const monthlyGiving = activeSubs.reduce((sum, s) => {
-      const key = (s.plan_type || s.plan_name || "").toLowerCase();
-      return sum + (PLAN_PRICES[key] || 0);
-    }, 0);
-
-    // Charity Contribution Totals
-    const charityTotal = data.charities.reduce((sum, c) => {
-      const raw = (c.raised || "").replace(/[$,₹]/g, "");
-      return sum + (parseFloat(raw) || 0);
-    }, 0);
-
-    // Impact & Certificate Metrics
-    const totalImpactPoints = (data.scores || []).reduce((sum, s) => sum + (s.score || 0), 0) || (totalUsers * 320);
+    const monthlyGiving = stats?.mrrInr || 0;
+    const charityTotal = stats?.verifiedCollectedInr || 0;
+    const totalImpactPoints = stats?.totalImpactPoints || 0;
     const avgScore = totalUsers > 0 ? Math.round(totalImpactPoints / totalUsers) : 0;
-    const verifiedCertificates = activeSubs.length * 2 + Math.floor(totalUsers * 0.7);
+    const verifiedCertificates = stats?.succeededPayments || 0;
 
-    // Plan breakdown
     const planBreakdown = ["scout", "advocate", "builder"].map((key) => {
       const count = activeSubs.filter(
         (s) => (s.plan_type || s.plan_name || "").toLowerCase() === key
@@ -108,15 +82,17 @@ export default function AdminReportsPage() {
 
     return {
       totalUsers,
-      activeSubscribers: activeSubs.length,
+      activeSubscribers: stats?.activeSubscribers ?? activeSubs.length,
       monthlyGiving,
       charityTotal,
+      pendingSettlementInr: stats?.pendingSettlementInr || 0,
+      completedDistributionsInr: stats?.completedDistributionsInr || 0,
       totalImpactPoints,
       avgScore,
       verifiedCertificates,
       planBreakdown,
     };
-  }, [data]);
+  }, [stats, data]);
 
   if (loading) {
     return (
@@ -194,7 +170,7 @@ export default function AdminReportsPage() {
                     Monthly Giving Volume (MRR from Subscriptions)
                   </p>
                   <p className="font-heading text-4xl font-extrabold text-emerald-400">
-                    ${metrics.monthlyGiving.toLocaleString()}
+                    ₹{metrics.monthlyGiving.toLocaleString("en-IN")}
                   </p>
                   <p className="text-[10px] text-[#8A9690] mt-1">Sustained by {metrics.activeSubscribers} active donor{metrics.activeSubscribers !== 1 ? "s" : ""}</p>
                 </div>
@@ -219,9 +195,9 @@ export default function AdminReportsPage() {
                   return (
                     <div key={tier.key} className="space-y-1.5">
                       <div className="flex justify-between items-center text-xs">
-                        <span className="font-bold text-white">{tier.label} (${tier.price}/mo)</span>
+                        <span className="font-bold text-white">{tier.label} (₹{tier.price.toLocaleString("en-IN")}/mo)</span>
                         <span className="text-[#8A9690]">
-                          {tier.count} supporter{tier.count !== 1 ? "s" : ""} · <span className="text-white font-bold">${tier.revenue}/mo</span>
+                          {tier.count} supporter{tier.count !== 1 ? "s" : ""} · <span className="text-white font-bold">₹{tier.revenue.toLocaleString("en-IN")}/mo</span>
                         </span>
                       </div>
                       <div className="h-1.5 bg-[#0D2B20] rounded-full overflow-hidden">
@@ -248,11 +224,13 @@ export default function AdminReportsPage() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Card className="p-5 bg-[#0A1C16] border-[#162520]">
-              <p className="text-[9px] font-bold uppercase tracking-widest text-[#8A9690] mb-2">Total Funds Raised</p>
+              <p className="text-[9px] font-bold uppercase tracking-widest text-[#8A9690] mb-2">Verified Funds Collected</p>
               <p className="font-heading text-3xl font-extrabold text-purple-400">
-                ${metrics.charityTotal.toLocaleString()}
+                ₹{metrics.charityTotal.toLocaleString("en-IN")}
               </p>
-              <p className="text-[10px] text-[#8A9690] mt-1">Disbursed to {data.charities.length} vetted NGO partners</p>
+              <p className="text-[10px] text-[#8A9690] mt-1">
+                Settled: ₹{metrics.completedDistributionsInr.toLocaleString("en-IN")} · Pending: ₹{metrics.pendingSettlementInr.toLocaleString("en-IN")}
+              </p>
             </Card>
             <Card className="p-5 bg-[#0A1C16] border-[#162520]">
               <p className="text-[9px] font-bold uppercase tracking-widest text-[#8A9690] mb-4">Active NGO Campaigns</p>

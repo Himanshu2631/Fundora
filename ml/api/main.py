@@ -18,7 +18,7 @@ from .schemas import (
     ErrorResponse
 )
 from .predictor import predictor, ModelArtifactError, InferenceError, ViabilityPredictor
-from .dependencies import get_predictor, get_settings
+from .dependencies import get_predictor, get_settings, verify_ml_api_key
 
 # Configure logging
 logging.basicConfig(
@@ -168,6 +168,7 @@ async def predictor_status(
 @app.post(
     "/predict/viability",
     response_model=ViabilityPredictionResponse,
+    dependencies=[Depends(verify_ml_api_key)],
     summary="Estimate Campaign Viability Risk & Score",
     description=(
         "Estimates campaign funding viability risk based strictly on signals from the first 48 hours post-launch:\n\n"

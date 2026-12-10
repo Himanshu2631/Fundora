@@ -1,0 +1,442 @@
+[
+  {
+    "phase": "Phase 2",
+    "name": "Staging role separation (admin vs donors)",
+    "expected": "Admin has role='admin', donors have role='user'",
+    "actual": "admin=admin, donor1=user, donor2=user",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 2",
+    "name": "Admin page route /admin/dashboard",
+    "expected": "Admin=200, Donor=307->/dashboard, Unauth=307->/login",
+    "actual": "Admin=200, Donor=307(/dashboard), Unauth=307(/login)",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 2",
+    "name": "Admin page route /admin/users",
+    "expected": "Admin=200, Donor=307->/dashboard, Unauth=307->/login",
+    "actual": "Admin=200, Donor=307(/dashboard), Unauth=307(/login)",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 2",
+    "name": "Admin page route /admin/charities",
+    "expected": "Admin=200, Donor=307->/dashboard, Unauth=307->/login",
+    "actual": "Admin=200, Donor=307(/dashboard), Unauth=307(/login)",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 2",
+    "name": "Admin page route /admin/payments",
+    "expected": "Admin=200, Donor=307->/dashboard, Unauth=307->/login",
+    "actual": "Admin=200, Donor=307(/dashboard), Unauth=307(/login)",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 2",
+    "name": "Admin page route /admin/subscriptions",
+    "expected": "Admin=200, Donor=307->/dashboard, Unauth=307->/login",
+    "actual": "Admin=200, Donor=307(/dashboard), Unauth=307(/login)",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 2",
+    "name": "Admin page route /admin/allocations",
+    "expected": "Admin=200, Donor=307->/dashboard, Unauth=307->/login",
+    "actual": "Admin=200, Donor=307(/dashboard), Unauth=307(/login)",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 2",
+    "name": "Admin page route /admin/participation",
+    "expected": "Admin=200, Donor=307->/dashboard, Unauth=307->/login",
+    "actual": "Admin=200, Donor=307(/dashboard), Unauth=307(/login)",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 2",
+    "name": "Admin page route /admin/analytics",
+    "expected": "Admin=200, Donor=307->/dashboard, Unauth=307->/login",
+    "actual": "Admin=200, Donor=307(/dashboard), Unauth=307(/login)",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 2",
+    "name": "Admin API /api/admin/stats",
+    "expected": "Admin=200, Donor=403, Unauth=401",
+    "actual": "Admin=200, Donor=403, Unauth=401",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 2",
+    "name": "Admin API /api/admin/users",
+    "expected": "Admin=200, Donor=403, Unauth=401",
+    "actual": "Admin=200, Donor=403, Unauth=401",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 2",
+    "name": "Admin API /api/admin/charities",
+    "expected": "Admin=200, Donor=403, Unauth=401",
+    "actual": "Admin=200, Donor=403, Unauth=401",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 2",
+    "name": "Admin API /api/admin/payments",
+    "expected": "Admin=200, Donor=403, Unauth=401",
+    "actual": "Admin=200, Donor=403, Unauth=401",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 2",
+    "name": "Admin API /api/admin/subscriptions",
+    "expected": "Admin=200, Donor=403, Unauth=401",
+    "actual": "Admin=200, Donor=403, Unauth=401",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 2",
+    "name": "Admin API /api/admin/allocations",
+    "expected": "Admin=200, Donor=403, Unauth=401",
+    "actual": "Admin=200, Donor=403, Unauth=401",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 2",
+    "name": "Admin API /api/admin/participation",
+    "expected": "Admin=200, Donor=403, Unauth=401",
+    "actual": "Admin=200, Donor=403, Unauth=401",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 2",
+    "name": "Admin API /api/admin/assessments",
+    "expected": "Admin=200, Donor=403, Unauth=401",
+    "actual": "Admin=200, Donor=403, Unauth=401",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 2",
+    "name": "Admin API /api/admin/volunteering",
+    "expected": "Admin=200, Donor=403, Unauth=401",
+    "actual": "Admin=200, Donor=403, Unauth=401",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 3",
+    "name": "Donor account creation, handle_new_user trigger & password login",
+    "expected": "Triggers profiles row (role='user', referral_code) & signInWithPassword succeeds",
+    "actual": "profileRole=user, refCode=FDR-B0C800CB, loginOk=true",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 3",
+    "name": "Profile retrieval & update (donor)",
+    "expected": "Donor can update full_name & preferences and persist",
+    "actual": "full_name=Staging Donor Tested 1796821118805, pref=false",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 3",
+    "name": "Charity directory & category filtering",
+    "expected": "Returns 4 active demo charities; Environment filter matches Acres of Green",
+    "actual": "count=4, envCount=1 (Acres of Green)",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 3",
+    "name": "Charity allocation CRUD, persistence & validation (10-100%, sum<=100%)",
+    "expected": "60%+40%=100% persisted via GET /api/allocations; 5% & >100% rejected; removal persists",
+    "actual": "totalAllocated=100, apiBad105=400, lowErr=\"Minimum contribution allocation is 10%.\", overErr=\"Total allocations cannot exceed 100%. Currently allocated: 100%, remaining possible: 0%.\", afterRemoveCount=1",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 3",
+    "name": "Admin charity creation, editing & Pending Vetting RLS isolation",
+    "expected": "Admin creates Pending Vetting charity; Donor cannot select it until Active; Admin updates & cleans up",
+    "actual": "createStatus=201, createdId=true, donorSeesPending=false, adminPatch=true",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 3",
+    "name": "Payment history, subscription status & distribution tracking load",
+    "expected": "Queries succeed cleanly with 0 errors on clean staging account",
+    "actual": "payErr=none(0), subErr=none(0), distErr=none(0)",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 3",
+    "name": "Stripe Test Mode Checkout & Webhook Payment Flows",
+    "expected": "Stripe sk_test_ / webhook configured",
+    "actual": "STRIPE_SECRET_KEY configured=false, /api/stripe/config={\"isMock\":true}",
+    "status": "BLOCKED",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 4",
+    "name": "Test A: Volunteer submission (2h) stays pending with 0 points awarded",
+    "expected": "HTTP 201 pending submission; monthlyTotal remains at baseline (1)",
+    "actual": "status=201, volStatus=pending, baseline=1, pending=1",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 4",
+    "name": "Test B: Admin approval awards +10 pts via award_impact_points RPC & updates summary/profile/leaderboard",
+    "expected": "foundPending=true, +10 pts in scores, monthlyTotal=11, profile=11, leaderboard=11",
+    "actual": "foundPending=true, approveStatus=200, ledgerPts=10, monthly=11, profile=11, lbScore=11",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 4",
+    "name": "Test C: Duplicate volunteer approval blocked with 0 additional points",
+    "expected": "409 conflict; monthlyTotal stays 11",
+    "actual": "dupStatus=409, monthlyAfterDup=11",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 4",
+    "name": "Test D: Volunteer revocation executes reverse_impact_points RPC & preserves auditable ledger (net 0->0->+10->+10->0)",
+    "expected": "Reversal row=-10 linked to original, original preserved, monthly/profile/leaderboard revert to baseline",
+    "actual": "revokeStatus=200, origStatus=reversed, revPts=-10, monthly=1, profile=1, lbScoreAfter=1, deltaSeq=0->0->10->10->0",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 5",
+    "name": "Block donor self-promotion to admin",
+    "expected": "42501 / error",
+    "actual": "42501: Only system processes or administrators can modify privileged profile fields",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 5",
+    "name": "Block donor modifying account_status",
+    "expected": "42501 / error",
+    "actual": "42501: Only system processes or administrators can modify privileged profile fields",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 5",
+    "name": "Block donor modifying impact_score_all_time",
+    "expected": "42501 / error",
+    "actual": "42501: Only system processes or administrators can modify privileged profile fields",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 5",
+    "name": "Block donor inserting fabricated payment",
+    "expected": "42501 RLS error",
+    "actual": "42501: new row violates row-level security policy for table \"payments\"",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 5",
+    "name": "Block donor updating payment records",
+    "expected": "Error or 0 rows writable",
+    "actual": "0 rows writable",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 5",
+    "name": "Block donor inserting arbitrary scores ledger entry",
+    "expected": "42501 error",
+    "actual": "42501: Impact ledger entries cannot be directly created or modified by users",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 5",
+    "name": "Block donor updating/deleting existing ledger entry (RLS + trigger)",
+    "expected": "0 rows updated, 0 rows deleted, value unchanged",
+    "actual": "updRows=0(err=none), delRows=0(err=none), unchanged=true",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 5",
+    "name": "Block donor self-approving volunteering submission",
+    "expected": "Error or 0 rows updated",
+    "actual": "updated=0",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 5",
+    "name": "Block donor creating unauthorized charity_distributions",
+    "expected": "42501 RLS error",
+    "actual": "42501: new row violates row-level security policy for table \"charity_distributions\"",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 5",
+    "name": "Block donor invoking privileged scoring RPCs",
+    "expected": "All 3 RPCs rejected (42501)",
+    "actual": "award=42501, reverse=42501, recalc=42501",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 5",
+    "name": "Isolate another user's private participation records via RLS",
+    "expected": "0 rows returned when querying donor2 records",
+    "actual": "scores=0, vol=0, summaries=0",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 5",
+    "name": "Block donor direct Supabase SELECT on campaign_viability_assessments",
+    "expected": "0 rows returned to donor",
+    "actual": "rows=0",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 5",
+    "name": "Block donor manipulating subscriptions via direct database INSERT/UPDATE",
+    "expected": "Blocked by RLS (42501)",
+    "actual": "DEFECT DETECTED: Direct client INSERT succeeded (row cleaned up). Corrective migration 20261209000000_subscriptions_rls_hardening.sql prepared, awaiting user approval.",
+    "status": "FAIL",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 6",
+    "name": "RPC award_impact_points + idempotency key duplicate guard",
+    "expected": "First awards 25; duplicate returns already_awarded=true",
+    "actual": "err=none, first=25, dupFlag=true",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 6",
+    "name": "RPC partial award respects remaining category cap (30)",
+    "expected": "awards 5 with partial_award=true",
+    "actual": "awarded=5, partial=true, monthly=30",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 6",
+    "name": "Concurrent Promise.all() RPC calls cannot bypass category cap (20)",
+    "expected": "Sum across 5 parallel 10-pt requests == 20",
+    "actual": "awardedList=[10,10,0,0,0], sum=20",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 6",
+    "name": "Concurrent identical idempotency key calls insert only 1 ledger award",
+    "expected": "1 fresh award + 4 already_awarded=true",
+    "actual": "fresh=1, already_awarded=4",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 6",
+    "name": "All 5 category caps + 100-point monthly ceiling enforced",
+    "expected": "total_points == 100 (30+25+20+15+10)",
+    "actual": "sharingAward=10, monthlyTotal=100",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 6",
+    "name": "Partial & full reversals preserve original period_month and match recalculate_user_impact_totals",
+    "expected": "partRev=15, fullRev=10, period='2099-02', donation=5, total=75, allTime=150",
+    "actual": "partRev=15(period=2099-02), fullRev=10(period=2099-02), summaryTotal=75, recalcTotal=75, profileAllTime=150",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 7",
+    "name": "Referral code, signup prefill, claim attribution, self/dup rejection & 0 pts pending",
+    "expected": "d1Code exists, signup=200, selfRef=400, claim pending persisted, dup=409, referral.points=0",
+    "actual": "code=FDR-8309BB0E, signup=200, self=400, claim=201(pending), dup=409, referralPts=0",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 7",
+    "name": "Referral qualification via first verified payment",
+    "expected": "Stripe Test Mode payment settles and awards 10 pts",
+    "actual": "Stripe Test Mode unconfigured in .env.local",
+    "status": "BLOCKED",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 7",
+    "name": "Campaign sharing lifecycle (unauth landing, self-click reject, valid visit=1pt, replay/anon/dup resistance)",
+    "expected": "gen=200/201, /causes/[id]=200, self=400, valid=1pt, replay=0pt, incognito=0pt",
+    "actual": "gen=201, cause=200, self=400, validPts=1, replayPts=0, anonPts=0, sameToken=true, sharingPts=1->2",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 8",
+    "name": "FastAPI /health & /status (56-feature RF + Platt)",
+    "expected": "health 200, status ready, RandomForestClassifier, n_features=56",
+    "actual": "health=200, status=ready, model=RandomForestClassifier, features=56",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 8",
+    "name": "FastAPI /predict/viability, Next.js bridge /api/ml/viability, calibration, SHAP & invalid input 422",
+    "expected": "score 0-100, risk_level set, SHAP factors>0, invalid goal=422, bridge Admin=200, Donor=403",
+    "actual": "mlStatus=200, score=14, risk=HIGH RISK, shap=10, invalid=422, bridgeAdm=200, bridgeDnr=403",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 8",
+    "name": "Assessment persistence, duplicate 48h prevention, admin detail/history, research gating & RLS",
+    "expected": "Persists assessment, duplicate skipped, Admin sees GoFundMe label + disclaimer, Donor/Unauth redacted, Direct Supabase=0 rows",
+    "actual": "1stSuccess=true(skipped=false), 2ndSkipped=true, label=true, disclaimer=true, adminDetail=200, cronStatus=200, dnrRedacted=true, unauthRedacted=true, pubSafe=true, directRows=0",
+    "status": "PASS",
+    "mode": "Real Staging"
+  },
+  {
+    "phase": "Phase 8",
+    "name": "ML_API_KEY shared secret enforcement in running environment",
+    "expected": "ML_API_KEY configured on Next.js & FastAPI",
+    "actual": "ML_API_KEY unset in .env.local (optional on 127.0.0.1:8000; enforced when set per unit test #21)",
+    "status": "BLOCKED",
+    "mode": "Real Staging"
+  }
+]

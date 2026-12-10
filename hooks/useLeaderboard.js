@@ -3,197 +3,136 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useImpactScores } from "@/hooks/useImpactScores";
-import { useSubscription } from "@/hooks/useSubscription";
-import { createClient } from "@/lib/supabase";
 
-export function useLeaderboard() {
-  const { user: authUser, profile } = useAuth();
-  const { impactScores: scores } = useImpactScores();
-  const { subscription } = useSubscription();
+export function useLeaderboard({ scope = "monthly", page = 1, pageSize = 10 } = {}) {
+  const { user: authUser } = useAuth();
+  const { totalImpactScore, monthlyTotal } = useImpactScores();
 
   const [leaderboard, setLeaderboard] = useState([]);
+  const [topThree, setTopThree] = useState([]);
+  const [currentUserEntry, setCurrentUserEntry] = useState(null);
+  const [pagination, setPagination] = useState({
+    page: 1,
+    pageSize,
+    totalCount: 0,
+    totalPages: 1,
+    hasNextPage: false,
+    hasPreviousPage: false,
+  });
+  const [periodMonth, setPeriodMonth] = useState(null);
+  const [monthlyLeaderboard, setMonthlyLeaderboard] = useState([]);
+  const [allTimeLeaderboard, setAllTimeLeaderboard] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Current user's dynamic Giving Score calculation
   const dynamicGivingScore = useMemo(() => {
-    const totalScorePoints = scores ? scores.reduce((sum, s) => sum + s.score, 0) : 0;
-    const tierBasePoints = subscription?.plan_type === "scout" 
-      ? 100 
-      : subscription?.plan_type === "advocate" 
-        ? 250 
-        : subscription?.plan_type === "builder" 
-          ? 1000 
-          : 0;
-    const streakBonus = 25; // 5 * 5 pts
-    return tierBasePoints + totalScorePoints + streakBonus;
-  }, [scores, subscription]);
+    if (scope === "all_time") {
+      return Number(totalImpactScore) || 0;
+    }
+    return Number(monthlyTotal) || 0;
+  }, [scope, totalImpactScore, monthlyTotal]);
 
   const fetchLeaderboard = useCallback(async () => {
+    if (!authUser) {
+      setLeaderboard([]);
+      setTopThree([]);
+      setCurrentUserEntry(null);
+      setMonthlyLeaderboard([]);
+      setAllTimeLeaderboard([]);
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
-      const supabase = createClient();
+      const res = await fetch(
+        `/api/impact/leaderboard?scope=${encodeURIComponent(scope)}&page=${page}&pageSize=${pageSize}`,
+        { cache: "no-store" }
+      );
+      const json = await res.json().catch(() => ({}));
 
-      // Fetch profiles and scores concurrently in parallel
-      const [profilesRes, scoresRes] = await Promise.all([
-        supabase.from("profiles").select("id, full_name, email"),
-        supabase.from("scores").select("user_id, score")
-      ]);
-
-      const profiles = profilesRes.data;
-      const allScores = scoresRes.data;
-
-      const pError = profilesRes.error;
-      if (pError && pError.code !== "PGRST205") throw pError;
-
-      const sError = scoresRes.error;
-      if (sError && sError.code !== "PGRST205") throw sError;
-
-      // 2. Map static competitors to default values (fallback seed)
-      const STATIC_COMPETITORS = [
-        { id: "USR-001", name: "Marcus Klein", score: 490 },
-        { id: "USR-002", name: "Elena Rodriguez", score: 420 },
-        { id: "USR-003", name: "Yuki Shimizu", score: 380 },
-      ];
-
-      // 3. For each profile in the system, compute their giving score
-      const entries = [];
-      const processedUserIds = new Set();
-
-      // Calculate current user's score dynamically
-      if (authUser) {
-        entries.push({
-          id: authUser.id,
-          name: profile?.full_name || authUser.email?.split("@")[0] || "Member",
-          score: dynamicGivingScore,
-          isYou: true
-        });
-        processedUserIds.add(authUser.id);
+      if (!res.ok) {
+        throw new Error(json.error || "Failed to load leaderboard");
       }
 
-      // For other profiles, compute their scores
-      if (profiles) {
-        profiles.forEach(p => {
-          if (processedUserIds.has(p.id)) return;
+      const data = json.data || {};
+      const normalize = (entries = []) =>
+        entries.map((e) => ({
+          id: e.userId || `rank-${e.rank}-${e.displayName}`,
+          name: e.displayName,
+          displayName: e.displayName,
+          score: e.score,
+          rank: e.rank,
+          isYou: Boolean(e.isCurrentUser),
+          isCurrentUser: Boolean(e.isCurrentUser),
+        }));
 
-          // Check if this profile has recorded scores
-          const userScores = allScores ? allScores.filter(s => s.user_id === p.id) : [];
-          let computedScore = 0;
-          
-          if (userScores.length > 0) {
-            const totalImpactScore = userScores.reduce((sum, s) => sum + s.score, 0);
-            computedScore = totalImpactScore + 25;
-          } else {
-            // Predefined static competitor values
-            const staticComp = STATIC_COMPETITORS.find(c => c.id === p.id || c.name === p.full_name);
-            if (staticComp) {
-              computedScore = staticComp.score;
-            } else {
-              computedScore = 0;
-            }
-          }
+      const normalizedEntries = normalize(data.entries || []);
+      const normalizedTopThree = normalize(data.topThree || []);
+      const normalizedMe = data.currentUserEntry
+        ? normalize([data.currentUserEntry])[0]
+        : null;
 
-          entries.push({
-            id: p.id,
-            name: p.full_name || p.email?.split("@")[0] || "Member",
-            score: computedScore,
-            isYou: false
-          });
-          processedUserIds.add(p.id);
-        });
-      }
-
-      // Also ensure all static competitors are present even if they are not in the profiles table
-      STATIC_COMPETITORS.forEach(comp => {
-        if (!processedUserIds.has(comp.id)) {
-          entries.push({
-            id: comp.id,
-            name: comp.name,
-            score: comp.score,
-            isYou: false
-          });
-          processedUserIds.add(comp.id);
+      setLeaderboard(normalizedEntries);
+      setTopThree(normalizedTopThree);
+      setCurrentUserEntry(normalizedMe);
+      setPagination(
+        data.pagination || {
+          page,
+          pageSize,
+          totalCount: normalizedEntries.length,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPreviousPage: false,
         }
-      });
+      );
+      setPeriodMonth(data.periodMonth || null);
 
-      // 4. Sort entries descending by score
-      entries.sort((a, b) => b.score - a.score);
-
-      // Assign ranks (1-indexed)
-      entries.forEach((e, idx) => {
-        e.rank = idx + 1;
-      });
-
-      setLeaderboard(entries);
+      if (scope === "all_time") {
+        setAllTimeLeaderboard(normalizedEntries);
+      } else {
+        setMonthlyLeaderboard(normalizedEntries);
+      }
       setError(null);
     } catch (err) {
-      // Silently handle missing-table errors — leaderboard degrades gracefully
-      if (err.code !== "PGRST205" && err.code !== "42P01") {
-        console.error("useLeaderboard fetch error:", err.code, err.message);
-      }
       setError(err.message || "Failed to load leaderboard data");
     } finally {
       setLoading(false);
     }
-  }, [scores, authUser, profile, dynamicGivingScore]);
+  }, [authUser, scope, page, pageSize]);
 
-  // Initial fetch
   useEffect(() => {
     fetchLeaderboard();
   }, [fetchLeaderboard]);
 
-  // Real-time Postgres changes listener for dynamic rank changes with error boundary
-  useEffect(() => {
-    let scoresChannel;
-
-    const timer = setTimeout(() => {
-      try {
-        const supabase = createClient();
-        scoresChannel = supabase
-          .channel("leaderboard-realtime")
-          .on("postgres_changes", { event: "*", schema: "public", table: "scores" }, () => { fetchLeaderboard(); })
-          .subscribe((s) => {
-            if (s === "CHANNEL_ERROR") {
-              console.warn("useLeaderboard: realtime channel error");
-            }
-          });
-      } catch (err) {
-        console.warn("useLeaderboard: failed to set up realtime channel:", err.message);
-      }
-    }, 0);
-
-    return () => {
-      clearTimeout(timer);
-      if (scoresChannel) {
-        try {
-          const supabase = createClient();
-          supabase.removeChannel(scoresChannel);
-        } catch {}
-      }
-    };
-  }, [fetchLeaderboard]);
-
-  // Derive rank string
   const rank = useMemo(() => {
     if (loading) return "Loading...";
     if (error) return "Rank unavailable";
-    
-    const myIndex = leaderboard.findIndex(e => e.isYou);
-    return myIndex !== -1 ? `#${myIndex + 1}` : "Rank unavailable";
-  }, [leaderboard, loading, error]);
+    if (currentUserEntry?.rank) return `#${currentUserEntry.rank}`;
+    const myEntry = leaderboard.find((e) => e.isYou);
+    return myEntry ? `#${myEntry.rank}` : "Unranked";
+  }, [currentUserEntry, leaderboard, loading, error]);
 
   const rankNumber = useMemo(() => {
     if (loading || error) return null;
-    const myIndex = leaderboard.findIndex(e => e.isYou);
-    return myIndex !== -1 ? myIndex + 1 : null;
-  }, [leaderboard, loading, error]);
+    if (currentUserEntry?.rank) return currentUserEntry.rank;
+    const myEntry = leaderboard.find((e) => e.isYou);
+    return myEntry ? myEntry.rank : null;
+  }, [currentUserEntry, leaderboard, loading, error]);
 
   return {
     leaderboard,
+    topThree,
+    currentUserEntry,
+    pagination,
+    periodMonth,
+    monthlyLeaderboard,
+    allTimeLeaderboard,
     rank,
     rankNumber,
     loading,
     error,
-    dynamicGivingScore
+    dynamicGivingScore,
+    refreshLeaderboard: fetchLeaderboard,
   };
 }
