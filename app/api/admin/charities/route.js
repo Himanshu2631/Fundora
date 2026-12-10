@@ -66,16 +66,37 @@ export async function POST(request) {
       .single();
 
     if (error) {
-      if (error.code === "23505" || error.code === "23514" || error.code === "22P02") {
+      console.error("[Admin Charities POST DB Error]:", {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      });
+      if (
+        error.code === "23505" ||
+        error.code === "23514" ||
+        error.code === "22P02" ||
+        error.code === "23502" ||
+        error.code === "22001"
+      ) {
         return NextResponse.json({ error: error.message || "Invalid charity field values." }, { status: 400 });
       }
-      if (error.code === "42703") {
+      if (error.code === "42501") {
+        return NextResponse.json(
+          { error: "Database permission denied when creating charity. Confirm your admin profile role and restart the server." },
+          { status: 403 }
+        );
+      }
+      if (error.code === "42703" || error.code === "PGRST204") {
         return NextResponse.json(
           { error: "Database schema missing required charity columns; ensure Objective 1 migration is applied and server is restarted." },
           { status: 500 }
         );
       }
-      throw error;
+      return NextResponse.json(
+        { error: error.message ? `Failed to create charity: ${error.message}` : "Failed to create charity." },
+        { status: 500 }
+      );
     }
 
     return NextResponse.json({ success: true, data }, { status: 201 });
