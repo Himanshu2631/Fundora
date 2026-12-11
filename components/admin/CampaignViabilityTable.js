@@ -371,9 +371,14 @@ export default function CampaignViabilityTable({ onSelectAssessment }) {
 
                       {/* Model Version Column */}
                       <TableCell className="py-3.5">
-                        <span className="text-[11px] text-[#8A9690] truncate max-w-[120px] block" title={item.model_name}>
-                          {item.model_name || "RF Champion"}
+                        <span className="text-[11px] text-[#8A9690] truncate max-w-[140px] block" title={`${item.model_name || "Model"} (${item.model_version || "N/A"})`}>
+                          {item.model_name || "Unknown Model"}
                         </span>
+                        {item.model_version && (
+                          <span className="text-[10px] text-emerald-400/80 font-mono truncate max-w-[140px] block">
+                            {item.model_version}
+                          </span>
+                        )}
                       </TableCell>
 
                       {/* Assessed Date Column */}

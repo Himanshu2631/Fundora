@@ -55,7 +55,7 @@ def extract_early_behavior_features(
             try:
                 sec = float(t)
                 amt = float(donation_amts[idx]) if idx < len(donation_amts) else 0.0
-                if sec <= cutoff_48_sec:
+                if 0.0 <= sec <= cutoff_48_sec:
                     d_48_cnt += 1
                     d_48_amt += amt
                     if sec <= cutoff_24_sec:
@@ -71,7 +71,7 @@ def extract_early_behavior_features(
         for t in update_times:
             try:
                 sec = float(t)
-                if sec <= cutoff_48_sec:
+                if 0.0 <= sec <= cutoff_48_sec:
                     u_48_cnt += 1
             except (ValueError, TypeError):
                 continue
@@ -83,7 +83,7 @@ def extract_early_behavior_features(
         for t in comment_times:
             try:
                 sec = float(t)
-                if sec <= cutoff_48_sec:
+                if 0.0 <= sec <= cutoff_48_sec:
                     c_48_cnt += 1
             except (ValueError, TypeError):
                 continue

@@ -1,0 +1,113 @@
+{
+  "results": [
+    {
+      "group": "Admin",
+      "workflow": "Campaign creation, goal/deadline validation, publication & funding progress (/admin/campaigns)",
+      "expected": "Rejects <48h deadline; creates draft; publishes via UI; zero overflow",
+      "actual": "badDurationBlocked=true, draftCreated=true, layoutOk=true",
+      "status": "PASS",
+      "screenshot": "obj6-01-admin-campaigns-desktop.png"
+    },
+    {
+      "group": "Admin ML",
+      "workflow": "Trigger XGBoost assessment, inspect probability/score/tier, raw_margin_log_odds SHAP & history",
+      "expected": "Assessment completes via UI; detail shows probability, score, tier, SHAP & disclaimer",
+      "actual": "metrics=true, deskOk=true, mobOk=true",
+      "status": "PASS",
+      "screenshot": "obj6-02-admin-assessment-detail.png"
+    },
+    {
+      "group": "Admin",
+      "workflow": "Close campaign outcome & verify research charts (/admin/assessments & /admin/campaigns)",
+      "expected": "Campaign closes with outcome_status='underfunded'; research charts present; mobile clean",
+      "actual": "closed=closed/underfunded, charts=true, mobOk=true",
+      "status": "PASS",
+      "screenshot": "obj6-04-admin-campaigns-mobile.png"
+    },
+    {
+      "group": "Donor",
+      "workflow": "Browse published campaign, inspect progress, exclude research fixtures, & launch Stripe Checkout",
+      "expected": "Shows published campaign, hides fixtures, opens checkout.stripe.com cleanly",
+      "actual": "fixtureHidden=true, checkoutHttp=200, stripeHosted=true, deskOk=true, mobOk=true",
+      "status": "PASS",
+      "screenshot": "obj6-06-donor-campaign-detail.png"
+    },
+    {
+      "group": "Regression",
+      "workflow": "Membership plans, billing history & Impact Score / Volunteering / Referral / Leaderboard UI",
+      "expected": "All regression pages load cleanly with zero unexpected errors",
+      "actual": "subMobOk=true, billingOk=true, scoresOk=true",
+      "status": "PASS",
+      "screenshot": "obj6-07-donor-scores-leaderboard.png"
+    },
+    {
+      "group": "Security",
+      "workflow": "Donor blocked from /admin/campaigns & restricted ML/admin APIs (403/redirect)",
+      "expected": "Donor denied admin UI & 403 on protected APIs",
+      "actual": "blockedUi=true, statuses={\"adminCamp\":403,\"adminAssess\":403,\"mlApi\":403}",
+      "status": "PASS",
+      "screenshot": null
+    }
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "unexpectedHttpErrors": [],
+  "layoutChecks": [
+    {
+      "routeName": "/admin/campaigns",
+      "viewportName": "desktop",
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "routeName": "/admin/assessments/[id]",
+      "viewportName": "desktop",
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "routeName": "/admin/assessments/[id]",
+      "viewportName": "mobile",
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "routeName": "/admin/campaigns",
+      "viewportName": "mobile",
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "routeName": "/campaigns/[id]",
+      "viewportName": "desktop",
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "routeName": "/campaigns/[id]",
+      "viewportName": "mobile",
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "routeName": "/dashboard/subscription",
+      "viewportName": "mobile",
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflowPx": 0,
+      "pass": true
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "raw_csv_path": "ml/data/raw_data.csv",
+  "raw_csv_sha256": "28656b9827076b7780f00f7edb4b0ba9ab6f4f4a9d09ed7fc25c03557a5d310b",
+  "cleaning_audit": {
+    "initial_record_count": 14961,
+    "removed_duplicate_id_count": 102,
+    "removed_missing_essential_count": 0,
+    "removed_invalid_goal_count": 0,
+    "removed_invalid_raised_count": 0,
+    "removed_malformed_timestamp_count": 0,
+    "removed_empty_text_count": 0,
+    "final_record_count": 14859,
+    "target_distribution": {
+      "y_0_successful": 3291,
+      "y_1_failed": 11568,
+      "success_rate_pct": 22.15,
+      "failure_rate_pct": 77.85
+    }
+  },
+  "splits_metadata": {
+    "strategy": "Chronological sorted by launch_date (70% / 15% / 15%)",
+    "train": {
+      "count": 10401,
+      "y_0_funded": 2290,
+      "y_1_underfunded": 8111,
+      "prevalence_underfunded": 0.7798,
+      "funded_rate": 0.2202,
+      "date_min": "2022-10-16 00:15:16",
+      "date_max": "2022-11-08 17:46:30",
+      "campaign_ids_sha256": "a62e56580ea2e71b72e6303a09b8ea29eaf8856a53171aa125cf61c6989fbd72"
+    },
+    "val": {
+      "count": 2228,
+      "y_0_funded": 472,
+      "y_1_underfunded": 1756,
+      "prevalence_underfunded": 0.7882,
+      "funded_rate": 0.2118,
+      "date_min": "2022-11-08 17:48:41",
+      "date_max": "2022-11-14 10:22:08",
+      "campaign_ids_sha256": "3f9ae617d69815a558c6cd3daadef64a85964c3b9c52ef677ded49b50973154a"
+    },
+    "test": {
+      "count": 2230,
+      "y_0_funded": 529,
+      "y_1_underfunded": 1701,
+      "prevalence_underfunded": 0.7628,
+      "funded_rate": 0.2372,
+      "date_min": "2022-11-14 10:22:32",
+      "date_max": "2022-11-20 12:30:52",
+      "campaign_ids_sha256": "013f90b5234fb11c31d82b790ee679ae68804d45bd9c45b453d9cb192e8c9c9f"
+    }
+  },
+  "summary_statistics": {
+    "goal_min": 1.0,
+    "goal_median": 8000.0,
+    "goal_max": 1000000000.0,
+    "raised_min": 45.0,
+    "raised_median": 4025.0,
+    "raised_max": 199516.0,
+    "unique_descriptions": 14843,
+    "countries": {
+      "US": 14568,
+      "CA": 130,
+      "GB": 68,
+      "AU": 46,
+      "IE": 11,
+      "DE": 11,
+      "ES": 6,
+      "IT": 6,
+      "NL": 6,
+      "CH": 3,
+      "PT": 2,
+      "FR": 1,
+      "SE": 1
+    },
+    "categories": {
+      "Memorial": 4589,
+      "Medical": 3580,
+      "Animals": 2875,
+      "Emergency": 2499,
+      "Financial Emergency": 1316
+    },
+    "us_share_pct": 98.04,
+    "observed_span_days": {
+      "min": 0.07,
+      "p25": 8.96,
+      "median": 21.12,
+      "p90": 78.95,
+      "max": 217.74
+    }
+  },
+  "dynamic_event_coverage": {
+    "donations_total": 1210222,
+    "donations_negative_t": 452,
+    "donations_0_to_48h": 681417,
+    "donations_post_48h_excluded": 528353,
+    "updates_total": 16843,
+    "updates_negative_t": 0,
+    "updates_0_to_48h": 3429,
+    "comments_total": 54722,
+    "comments_negative_t": 19,
+    "comments_0_to_48h": 28636
+  }
+}

@@ -35,9 +35,9 @@ Explainable AI-Based Campaign Viability Risk and Trust Score Estimation Service.
 ## Research Scope & Objective
 This service evaluates donation-based crowdfunding campaigns strictly at **48 hours post-launch** to estimate the empirical probability of funding shortfall:
 * **Target**: $y = 1$ if $\\text{raised} < \\text{goal}$ (Underfunded / Viability Risk), $y = 0$ if $\\text{raised} \\ge \\text{goal}$ (Funded / Low Risk).
-* **Champion Model**: Random Forest Classifier trained on **56 Multimodal Features** (Metadata, Story Text, Early Dynamics, Visual Assets).
-* **Calibration**: Platt Scaling (Sigmoid) fitted on validation data (ECE = 0.0304, Brier = 0.0954).
-* **Explainability**: Exact Tree SHAP (`shap.TreeExplainer`) feature attributions.
+* **Champion Model**: XGBoost Classifier (`xgboost_mdcc_48h_v1`) trained on **56 Multimodal Features** (Metadata, Story Text, Early Dynamics, Visual Assets), with immutable rollback support to Random Forest (`random_forest_mdcc_48h_v1`).
+* **Calibration**: Platt Scaling (Sigmoid) fitted on validation raw margins (Test ECE = 0.0216, Test Brier = 0.0797).
+* **Explainability**: Exact Tree SHAP (`shap.TreeExplainer`) feature attributions in `raw_margin_log_odds` space for XGBoost.
 
 ## Viability Score & Risk Tiers
 $$\\text{Risk Probability} = P(y = 1 \\mid x_{48h})$$
@@ -155,11 +155,18 @@ async def predictor_status(
     return PredictorStatusResponse(
         status="ready" if info["is_loaded"] else "not_loaded",
         model_loaded=info["is_loaded"],
+        active_bundle=info.get("active_bundle"),
+        model_name=info.get("model_name"),
         model_type=info["model_type"],
+        model_version=info.get("model_version"),
+        feature_schema_version=info.get("feature_schema_version"),
+        explanation_output_type=info.get("explanation_output_type"),
         n_features=info["n_features"],
         calibration_status=info["calibration_status"],
+        rollback_available=info.get("rollback_available", True),
+        rollback_bundle=info.get("rollback_bundle"),
         message=(
-            "Champion model is loaded in memory and ready for inference."
+            f"Champion bundle '{info.get('active_bundle')}' ({info.get('model_type')}) is loaded and ready."
             if info["is_loaded"]
             else "Champion model is not loaded."
         )
@@ -172,8 +179,8 @@ async def predictor_status(
     summary="Estimate Campaign Viability Risk & Score",
     description=(
         "Estimates campaign funding viability risk based strictly on signals from the first 48 hours post-launch:\n\n"
-        "1. Extracts 56 multimodal features (16 Metadata, 28 Text, 9 Early Behaviour, 3 Image Metadata).\n"
-        "2. Executes Random Forest champion baseline inference.\n"
+        "1. Extracts 56 multimodal features using the active bundle's training-fitted preprocessing & TF-IDF weights.\n"
+        "2. Executes active champion model inference (`XGBClassifier` default, or `RandomForestClassifier` via rollback bundle).\n"
         "3. Applies validation-fitted Platt scaling probability calibration.\n"
         "4. Computes Campaign Viability Score (0–100) and Risk Level (LOW RISK, MEDIUM RISK, HIGH RISK).\n"
         "5. Computes exact SHAP TreeExplainer attributions and returns top risk and supporting factors.\n\n"

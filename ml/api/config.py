@@ -34,8 +34,16 @@ class Settings:
         # Optional shared-secret authentication for Vercel -> FastAPI calls
         self.ML_API_KEY: str = os.getenv("ML_API_KEY", "").strip()
 
-        # Artifact locations
+        # Artifact locations and Objective 5 versioned bundles
         base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+        self.BUNDLES_DIR: str = os.getenv(
+            "ML_BUNDLES_DIR",
+            os.path.join(base_dir, "models", "artifacts", "bundles")
+        )
+        self.ACTIVE_MODEL_BUNDLE: str = os.getenv(
+            "ACTIVE_MODEL_BUNDLE",
+            "xgboost_mdcc_48h_v1"
+        ).strip()
         self.MODEL_ARTIFACT_PATH: str = os.getenv(
             "MODEL_ARTIFACT_PATH",
             os.path.join(base_dir, "models", "artifacts", "random_forest_champion.joblib")

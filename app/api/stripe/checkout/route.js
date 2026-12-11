@@ -24,7 +24,7 @@ export async function POST(req) {
 
     const body = await req.json().catch(() => ({}));
     const mode = body.mode === "payment" ? "payment" : "subscription";
-    const { priceId, amount, charityId, description } = body;
+    const { priceId, amount, charityId, campaignId, description } = body;
 
     const requestUrl = new URL(req.url);
     const origin = requestUrl.origin;
@@ -38,6 +38,45 @@ export async function POST(req) {
         );
       }
 
+      // If targeting a finite-goal campaign, validate campaign server-side (published, active, before deadline)
+      let verifiedCampaign = null;
+      let resolvedCharityId = charityId ? String(charityId) : "";
+      let checkoutCurrency = "inr";
+      let resolvedDescription = description ? String(description).slice(0, 120) : "One-Time Philanthropic Donation";
+
+      if (campaignId && String(campaignId).trim()) {
+        const cleanCampId = String(campaignId).trim();
+        const { data: camp, error: campErr } = await supabase
+          .from("campaigns")
+          .select("id, charity_id, title, currency, publication_status, deadline_at, is_research_fixture")
+          .eq("id", cleanCampId)
+          .maybeSingle();
+
+        if (campErr || !camp) {
+          return NextResponse.json({ error: "Selected campaign does not exist." }, { status: 404 });
+        }
+        if (camp.is_research_fixture) {
+          return NextResponse.json({ error: "Research benchmark fixtures cannot receive real or sandbox donations." }, { status: 400 });
+        }
+        if (camp.publication_status !== "published") {
+          return NextResponse.json(
+            { error: `Campaign is '${camp.publication_status}' and is not accepting donations.` },
+            { status: 400 }
+          );
+        }
+        if (camp.deadline_at && new Date() > new Date(camp.deadline_at)) {
+          return NextResponse.json(
+            { error: "Campaign funding deadline has passed and checkout is closed." },
+            { status: 400 }
+          );
+        }
+
+        verifiedCampaign = camp;
+        resolvedCharityId = camp.charity_id;
+        checkoutCurrency = String(camp.currency || "INR").toLowerCase();
+        resolvedDescription = `Campaign Donation: ${String(camp.title).slice(0, 95)}`;
+      }
+
       if (isStripeMock && !isStripeConfigured) {
         const allowedMockAmounts = new Set([100, 500, 1000, 2500]);
         const normalizedMockAmt = allowedMockAmounts.has(Math.round(parsedAmount))
@@ -47,8 +86,9 @@ export async function POST(req) {
           mode: "payment",
           amount: String(normalizedMockAmt),
         });
-        if (charityId) params.set("charity_id", String(charityId));
-        if (description) params.set("description", String(description).slice(0, 120));
+        if (resolvedCharityId) params.set("charity_id", resolvedCharityId);
+        if (verifiedCampaign?.id) params.set("campaign_id", verifiedCampaign.id);
+        if (resolvedDescription) params.set("description", resolvedDescription);
         return NextResponse.json({
           url: `/dashboard/subscription/mock-checkout?${params.toString()}`,
         });
@@ -85,22 +125,25 @@ export async function POST(req) {
         line_items: [
           {
             price_data: {
-              currency: "inr",
+              currency: checkoutCurrency,
               product_data: {
-                name: description ? String(description).slice(0, 120) : "One-Time Philanthropic Donation",
+                name: resolvedDescription,
               },
               unit_amount: Math.round(parsedAmount * 100),
             },
             quantity: 1,
           },
         ],
-        success_url: `${origin}/dashboard/subscription/success?session_id={CHECKOUT_SESSION_ID}&mode=payment`,
+        success_url: verifiedCampaign
+          ? `${origin}/dashboard/subscription/success?session_id={CHECKOUT_SESSION_ID}&mode=payment&campaign_id=${verifiedCampaign.id}`
+          : `${origin}/dashboard/subscription/success?session_id={CHECKOUT_SESSION_ID}&mode=payment`,
         cancel_url: `${origin}/dashboard/subscription/cancel`,
         metadata: {
           supabase_user_id: user.id,
           payment_type: "one_time_donation",
-          charity_id: charityId ? String(charityId) : "",
-          description: description ? String(description).slice(0, 120) : "One-Time Philanthropic Donation",
+          charity_id: resolvedCharityId,
+          campaign_id: verifiedCampaign ? verifiedCampaign.id : "",
+          description: resolvedDescription,
         },
       });
 

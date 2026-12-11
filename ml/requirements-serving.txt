@@ -1,0 +1,11 @@
+# Lean FastAPI Inference & SHAP Explainability Runtime Dependencies
+# Excludes research plotting/training libraries (matplotlib, pandas) for slim cloud images.
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+pydantic>=2.0.0
+joblib>=1.4.0
+numpy>=1.26.0
+scikit-learn==1.9.0
+xgboost==3.4.1
+shap==0.52.0
+python-multipart>=0.0.9

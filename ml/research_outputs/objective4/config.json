@@ -1,0 +1,142 @@
+{
+  "generated_at_utc": "2026-12-11T11:09:46.426903+00:00",
+  "random_seed": 42,
+  "prediction_window_hours": 48.0,
+  "negative_elapsed_events_excluded": true,
+  "tfidf_fitted_strictly_on_train": true,
+  "train_tfidf_vocab": [
+    "and",
+    "the",
+    "for",
+    "help",
+    "this",
+    "you",
+    "with",
+    "was",
+    "will",
+    "that",
+    "are",
+    "have",
+    "family",
+    "all",
+    "has",
+    "can",
+    "his",
+    "our",
+    "time",
+    "thank"
+  ],
+  "train_tfidf_idf": {
+    "and": 1.042518,
+    "the": 1.084201,
+    "for": 1.141003,
+    "help": 1.25645,
+    "this": 1.278178,
+    "you": 1.308993,
+    "with": 1.3303,
+    "was": 1.414543,
+    "will": 1.434235,
+    "that": 1.481024,
+    "are": 1.522299,
+    "have": 1.559784,
+    "family": 1.582762,
+    "all": 1.606985,
+    "has": 1.610874,
+    "can": 1.632534,
+    "his": 1.750521,
+    "our": 1.75358,
+    "time": 1.76798,
+    "thank": 1.782381
+  },
+  "split_ratios": {
+    "train": 0.7,
+    "val": 0.15,
+    "test": 0.15
+  },
+  "splits_metadata": {
+    "strategy": "Chronological sorted by launch_date (70% / 15% / 15%)",
+    "train": {
+      "count": 10401,
+      "y_0_funded": 2290,
+      "y_1_underfunded": 8111,
+      "prevalence_underfunded": 0.7798,
+      "funded_rate": 0.2202,
+      "date_min": "2022-10-16 00:15:16",
+      "date_max": "2022-11-08 17:46:30",
+      "campaign_ids_sha256": "a62e56580ea2e71b72e6303a09b8ea29eaf8856a53171aa125cf61c6989fbd72"
+    },
+    "val": {
+      "count": 2228,
+      "y_0_funded": 472,
+      "y_1_underfunded": 1756,
+      "prevalence_underfunded": 0.7882,
+      "funded_rate": 0.2118,
+      "date_min": "2022-11-08 17:48:41",
+      "date_max": "2022-11-14 10:22:08",
+      "campaign_ids_sha256": "3f9ae617d69815a558c6cd3daadef64a85964c3b9c52ef677ded49b50973154a"
+    },
+    "test": {
+      "count": 2230,
+      "y_0_funded": 529,
+      "y_1_underfunded": 1701,
+      "prevalence_underfunded": 0.7628,
+      "funded_rate": 0.2372,
+      "date_min": "2022-11-14 10:22:32",
+      "date_max": "2022-11-20 12:30:52",
+      "campaign_ids_sha256": "013f90b5234fb11c31d82b790ee679ae68804d45bd9c45b453d9cb192e8c9c9f"
+    }
+  },
+  "raw_csv_sha256": "28656b9827076b7780f00f7edb4b0ba9ab6f4f4a9d09ed7fc25c03557a5d310b",
+  "environment": {
+    "python": "3.13.15",
+    "scikit_learn": "1.9.0",
+    "xgboost": "3.4.1",
+    "shap": "0.52.0",
+    "pandas": "3.0.5",
+    "numpy": "2.5.2",
+    "joblib": "1.6.0"
+  },
+  "selected_model_configs": {
+    "Logistic Regression": {
+      "C": 10.0,
+      "penalty": "l2",
+      "class_weight": "balanced",
+      "scaler": "StandardScaler"
+    },
+    "Random Forest (Tuned)": {
+      "n_estimators": 300,
+      "max_depth": 12,
+      "min_samples_split": 10,
+      "class_weight": "balanced"
+    },
+    "Support Vector Machine": {
+      "kernel": "rbf (SVC)",
+      "C": 0.5,
+      "gamma": "scale",
+      "class_weight": "balanced",
+      "calibration": "Platt (Val-fitted)"
+    },
+    "XGBoost": {
+      "n_estimators": 250,
+      "max_depth": 4,
+      "learning_rate": 0.05,
+      "subsample": 0.8,
+      "colsample_bytree": 0.8,
+      "scale_pos_weight": 0.2823
+    }
+  },
+  "objective4_champion_family": "XGBoost",
+  "preserved_deployed_artifacts": {
+    "random_forest_champion": "ml/models/artifacts/random_forest_champion.joblib",
+    "platt_calibrator": "ml/models/artifacts/platt_calibrator.joblib",
+    "champion_metadata": "ml/models/artifacts/champion_metadata.joblib"
+  },
+  "generated_figures": [
+    "ml/research_outputs/objective4/figures/01_class_distribution_and_splits.png",
+    "ml/research_outputs/objective4/figures/02_model_performance_comparison.png",
+    "ml/research_outputs/objective4/figures/03_roc_curves.png",
+    "ml/research_outputs/objective4/figures/04_precision_recall_curves.png",
+    "ml/research_outputs/objective4/figures/05_confusion_matrices.png",
+    "ml/research_outputs/objective4/figures/06_feature_ablation_comparison.png"
+  ]
+}

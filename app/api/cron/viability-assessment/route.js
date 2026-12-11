@@ -5,6 +5,7 @@ import {
 } from "../../../../lib/ml/assessmentScheduler.js";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 120;
 
 /**
  * Shared handler for scheduled viability assessment invocations.

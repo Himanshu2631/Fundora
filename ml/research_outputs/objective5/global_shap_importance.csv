@@ -1,0 +1,57 @@
+Rank,Feature Name,Human Readable Description,Feature Group,Explanation Output Space,Mean |SHAP|,Relative Importance (%),Mean Signed SHAP,Correlation with Risk,Directional Impact
+1,goal,Campaign funding goal,Metadata,raw_margin_log_odds,1.142385,25.2856,0.280296,0.5019,Higher values INCREASE risk
+2,donations_first_48h_amount,Total donation amount received during the first 48 hours,Early Behaviour,raw_margin_log_odds,1.037503,22.9642,0.157099,-0.7762,Higher values DECREASE risk
+3,log_goal,Log-transformed funding goal,Metadata,raw_margin_log_odds,0.296975,6.5733,0.067430,0.9145,Higher values INCREASE risk
+4,early_donation_velocity,Average donation amount per hour during the first 48 hours,Early Behaviour,raw_margin_log_odds,0.259828,5.7511,0.047916,-0.7465,Higher values DECREASE risk
+5,cat_animals,Category: Animals & Pets,Metadata,raw_margin_log_odds,0.203809,4.5111,0.014093,0.9702,Higher values INCREASE risk
+6,donations_first_24h_count,Donations received during the first 24 hours,Early Behaviour,raw_margin_log_odds,0.162770,3.6028,0.068336,0.4371,Higher values INCREASE risk
+7,avg_word_length,Average word length in story,Text,raw_margin_log_odds,0.134784,2.9833,0.026795,-0.8923,Higher values DECREASE risk
+8,tfidf_the,Narrative keyword relevance: 'the',Text,raw_margin_log_odds,0.115856,2.5644,0.010307,-0.8541,Higher values DECREASE risk
+9,cat_medical,Category: Medical & Health,Metadata,raw_margin_log_odds,0.101634,2.2496,0.020780,-0.9197,Higher values DECREASE risk
+10,tfidf_this,Narrative keyword relevance: 'this',Text,raw_margin_log_odds,0.076232,1.6873,0.010962,-0.8188,Higher values DECREASE risk
+11,donations_first_48h_count,Number of donations received during the first 48 hours,Early Behaviour,raw_margin_log_odds,0.064892,1.4363,0.018708,-0.7252,Higher values DECREASE risk
+12,tfidf_have,Narrative keyword relevance: 'have',Text,raw_margin_log_odds,0.063717,1.4103,0.002956,-0.7838,Higher values DECREASE risk
+13,donations_first_24h_amount,Total donation amount received during the first 24 hours,Early Behaviour,raw_margin_log_odds,0.060382,1.3365,-0.010539,0.2396,Higher values INCREASE risk
+14,readability_score,Story readability index (ARI),Text,raw_margin_log_odds,0.049760,1.1014,0.008970,-0.5152,Higher values DECREASE risk
+15,tfidf_help,Narrative keyword relevance: 'help',Text,raw_margin_log_odds,0.049077,1.0863,0.006568,0.9071,Higher values INCREASE risk
+16,early_comment_count,Supporter comments received in first 48 hours,Early Behaviour,raw_margin_log_odds,0.047376,1.0486,-0.000726,-0.8534,Higher values DECREASE risk
+17,tfidf_that,Narrative keyword relevance: 'that',Text,raw_margin_log_odds,0.045459,1.0062,0.001389,-0.7345,Higher values DECREASE risk
+18,sentiment_neg_ratio,Urgency and crisis vocabulary proportion,Text,raw_margin_log_odds,0.044085,0.9758,0.004989,0.8081,Higher values INCREASE risk
+19,tfidf_and,Narrative keyword relevance: 'and',Text,raw_margin_log_odds,0.042890,0.9493,0.006010,0.5333,Higher values INCREASE risk
+20,tfidf_family,Narrative keyword relevance: 'family',Text,raw_margin_log_odds,0.039319,0.8703,0.008900,-0.8176,Higher values DECREASE risk
+21,tfidf_can,Narrative keyword relevance: 'can',Text,raw_margin_log_odds,0.036884,0.8164,0.004808,-0.6930,Higher values DECREASE risk
+22,sentiment_polarity_net,Net sentiment balance (Positive - Negative),Text,raw_margin_log_odds,0.031190,0.6904,-0.000321,-0.6857,Higher values DECREASE risk
+23,tfidf_all,Narrative keyword relevance: 'all',Text,raw_margin_log_odds,0.031118,0.6888,0.002062,0.8030,Higher values INCREASE risk
+24,launch_hour,Hour of day campaign launched (UTC),Metadata,raw_margin_log_odds,0.029530,0.6536,0.002973,0.1062,Higher values INCREASE risk
+25,cat_financial_emergency,Category: Financial Hardship & Emergency,Metadata,raw_margin_log_odds,0.028038,0.6206,0.001545,0.9332,Higher values INCREASE risk
+26,cat_memorial,Category: Memorial & Funeral,Metadata,raw_margin_log_odds,0.027654,0.6121,-0.001662,-0.9215,Higher values DECREASE risk
+27,tfidf_time,Narrative keyword relevance: 'time',Text,raw_margin_log_odds,0.025570,0.5660,0.000757,0.8043,Higher values INCREASE risk
+28,tfidf_with,Narrative keyword relevance: 'with',Text,raw_margin_log_odds,0.022683,0.5021,0.004124,-0.4029,Higher values DECREASE risk
+29,early_comment_density,Supporter comments per donation,Early Behaviour,raw_margin_log_odds,0.022248,0.4924,-0.001777,-0.7593,Higher values DECREASE risk
+30,tfidf_his,Narrative keyword relevance: 'his',Text,raw_margin_log_odds,0.021281,0.4710,0.004907,-0.5004,Higher values DECREASE risk
+31,sentiment_pos_ratio,Positive sentiment vocabulary proportion,Text,raw_margin_log_odds,0.019911,0.4407,0.004618,0.0774,Higher values INCREASE risk
+32,description_length,Campaign story character length,Text,raw_margin_log_odds,0.017216,0.3811,0.000576,-0.4574,Higher values DECREASE risk
+33,tfidf_are,Narrative keyword relevance: 'are',Text,raw_margin_log_odds,0.017188,0.3804,0.004213,-0.6614,Higher values DECREASE risk
+34,tfidf_you,Narrative keyword relevance: 'you',Text,raw_margin_log_odds,0.016880,0.3736,0.003486,-0.4752,Higher values DECREASE risk
+35,description_word_count,Campaign story word count,Text,raw_margin_log_odds,0.016321,0.3613,0.009222,-0.0865,Higher values DECREASE risk
+36,tfidf_was,Narrative keyword relevance: 'was',Text,raw_margin_log_odds,0.015738,0.3484,0.004364,-0.3379,Higher values DECREASE risk
+37,tfidf_has,Narrative keyword relevance: 'has',Text,raw_margin_log_odds,0.015715,0.3478,0.004237,-0.6531,Higher values DECREASE risk
+38,tfidf_for,Narrative keyword relevance: 'for',Text,raw_margin_log_odds,0.014236,0.3151,0.005412,0.4799,Higher values INCREASE risk
+39,sentence_count,Story sentence count,Text,raw_margin_log_odds,0.013804,0.3055,0.002305,0.2290,Higher values INCREASE risk
+40,tfidf_will,Narrative keyword relevance: 'will',Text,raw_margin_log_odds,0.011519,0.2550,0.003464,-0.1807,Higher values DECREASE risk
+41,launch_day,"Day of week campaign launched (0=Mon, 6=Sun)",Metadata,raw_margin_log_odds,0.010254,0.2270,0.004147,-0.6651,Higher values DECREASE risk
+42,tfidf_thank,Narrative keyword relevance: 'thank',Text,raw_margin_log_odds,0.010071,0.2229,0.000190,0.7260,Higher values INCREASE risk
+43,tfidf_our,Narrative keyword relevance: 'our',Text,raw_margin_log_odds,0.009384,0.2077,0.002759,-0.3468,Higher values DECREASE risk
+44,early_update_count,Creator updates during the first 48 hours,Early Behaviour,raw_margin_log_odds,0.004679,0.1036,0.000764,0.7818,Higher values INCREASE risk
+45,country_other,Origin Country: International / Other,Metadata,raw_margin_log_odds,0.002760,0.0611,0.002760,0.0000,Non-linear / Context-dependent
+46,num_body_photos,Number of supporting photos in story body,Image Metadata,raw_margin_log_odds,0.002661,0.0589,-0.000065,0.5393,Higher values INCREASE risk
+47,cat_emergency,Category: Emergency & Disaster,Metadata,raw_margin_log_odds,0.001444,0.0320,0.000419,-0.3742,Higher values DECREASE risk
+48,early_update_frequency,Creator update frequency (updates per hour),Early Behaviour,raw_margin_log_odds,0.001219,0.0270,0.000147,0.5610,Higher values INCREASE risk
+49,total_photo_count,Total visual assets (Cover + Body photos),Image Metadata,raw_margin_log_odds,0.000787,0.0174,-0.000010,0.6642,Higher values INCREASE risk
+50,is_weekend,Launched on a weekend indicator,Metadata,raw_margin_log_odds,0.000775,0.0172,0.000121,-0.1845,Higher values DECREASE risk
+51,country_gb,Origin Country: United Kingdom,Metadata,raw_margin_log_odds,0.000219,0.0049,0.000219,0.0000,Non-linear / Context-dependent
+52,country_us,Origin Country: United States,Metadata,raw_margin_log_odds,0.000212,0.0047,0.000212,0.0000,Non-linear / Context-dependent
+53,cat_other,Category: Other Causes,Metadata,raw_margin_log_odds,0.000000,0.0000,0.000000,0.0000,Non-linear / Context-dependent
+54,country_ca,Origin Country: Canada,Metadata,raw_margin_log_odds,0.000000,0.0000,0.000000,0.0000,Non-linear / Context-dependent
+55,country_au,Origin Country: Australia,Metadata,raw_margin_log_odds,0.000000,0.0000,0.000000,0.0000,Non-linear / Context-dependent
+56,has_cover_photo,Campaign cover image presence,Image Metadata,raw_margin_log_odds,0.000000,0.0000,0.000000,0.0000,Non-linear / Context-dependent

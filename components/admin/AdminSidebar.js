@@ -34,6 +34,7 @@ const NAV_SECTIONS = [
     items: [
       { name: "User Management", href: "/admin/users", icon: Users },
       { name: "Charity Management", href: "/admin/charities", icon: Heart },
+      { name: "Fundraising Campaigns", href: "/admin/campaigns", icon: Sparkles },
       { name: "Subscriptions", href: "/admin/subscriptions", icon: CreditCard },
       { name: "Payments Ledger", href: "/admin/payments", icon: Receipt },
       { name: "Allocations & Settlements", href: "/admin/allocations", icon: Sliders },

@@ -1,0 +1,61 @@
+{
+  "project": "Fundora / Sahayata",
+  "objective": "Objective 6 Cloud Deployment Readiness Manifest",
+  "generated_at": "2026-12-11",
+  "targets": {
+    "nextjs_web": {
+      "framework": "Next.js 16.2.9",
+      "recommended_host": "Vercel (Free Hobby Tier)",
+      "build_command": "npm run build",
+      "scheduler_route": "/api/cron/viability-assessment",
+      "required_env_vars": [
+        "NEXT_PUBLIC_SUPABASE_URL",
+        "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+        "SUPABASE_SERVICE_ROLE_KEY",
+        "STRIPE_SECRET_KEY",
+        "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY",
+        "STRIPE_WEBHOOK_SECRET",
+        "STRIPE_PRICE_SCOUT_MONTHLY",
+        "STRIPE_PRICE_ADVOCATE_MONTHLY",
+        "STRIPE_PRICE_BUILDER_MONTHLY",
+        "ML_API_URL",
+        "ML_API_KEY",
+        "CRON_SECRET",
+        "RESEND_API_KEY",
+        "EMAIL_FROM"
+      ],
+      "hosted_sandbox_mode_env_vars": [
+        "FUNDORA_RUNTIME_MODE=hosted_sandbox",
+        "FUNDORA_HOSTED_SANDBOX=true",
+        "EMAIL_MOCK_MODE=true",
+        "ML_REQUIRE_API_KEY=true",
+        "ML_CURRENCY_POLICY=fx_convert_with_disclosure",
+        "ML_INR_TO_USD_RATE=0.0118",
+        "ML_FX_RATE_SOURCE=static_academic_reference_inr_usd",
+        "ML_FX_RATE_AS_OF=2026-12-01",
+        "ML_ASSESSMENT_BATCH_SIZE=25",
+        "ML_ASSESSMENT_MAX_RETRIES=2"
+      ]
+    },
+    "fastapi_ml": {
+      "framework": "FastAPI + Uvicorn + XGBoost + SHAP",
+      "dockerfile": "Dockerfile.ml",
+      "requirements_file": "ml/requirements-serving.txt",
+      "active_bundle": "xgboost_mdcc_48h_v1",
+      "rollback_bundle": "random_forest_mdcc_48h_v1",
+      "endpoints": [
+        "GET /health",
+        "GET /status",
+        "POST /predict/viability"
+      ],
+      "required_env_vars": [
+        "ACTIVE_MODEL_BUNDLE",
+        "ML_API_KEY",
+        "ALLOWED_ORIGINS",
+        "ENVIRONMENT",
+        "HOST",
+        "PORT"
+      ]
+    }
+  }
+}

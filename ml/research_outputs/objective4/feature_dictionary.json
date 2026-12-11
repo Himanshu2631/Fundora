@@ -1,0 +1,562 @@
+[
+  {
+    "index": 0,
+    "feature_name": "goal",
+    "feature_group": "Campaign Metadata",
+    "data_source": "raw_data.csv: goal",
+    "data_type": "float64",
+    "calculation_method": "Direct campaign funding target (>0)",
+    "available_within_48h": "Launch t=0",
+    "missing_value_handling": "Rejected in cleaning if null or <=0; median-imputed if needed in pipeline"
+  },
+  {
+    "index": 1,
+    "feature_name": "log_goal",
+    "feature_group": "Campaign Metadata",
+    "data_source": "raw_data.csv: goal",
+    "data_type": "float64",
+    "calculation_method": "log(1 + goal)",
+    "available_within_48h": "Launch t=0",
+    "missing_value_handling": "Derived from positive goal"
+  },
+  {
+    "index": 2,
+    "feature_name": "launch_day",
+    "feature_group": "Campaign Metadata",
+    "data_source": "raw_data.csv: launch_date",
+    "data_type": "float64 (0-6)",
+    "calculation_method": "dt.weekday() from launch_date",
+    "available_within_48h": "Launch t=0",
+    "missing_value_handling": "Malformed dates rejected in cleaning"
+  },
+  {
+    "index": 3,
+    "feature_name": "launch_hour",
+    "feature_group": "Campaign Metadata",
+    "data_source": "raw_data.csv: launch_date",
+    "data_type": "float64 (0-23)",
+    "calculation_method": "dt.hour from launch_date",
+    "available_within_48h": "Launch t=0",
+    "missing_value_handling": "Malformed dates rejected in cleaning"
+  },
+  {
+    "index": 4,
+    "feature_name": "is_weekend",
+    "feature_group": "Campaign Metadata",
+    "data_source": "raw_data.csv: launch_date",
+    "data_type": "binary (0/1)",
+    "calculation_method": "1.0 if weekday in {5,6} else 0.0",
+    "available_within_48h": "Launch t=0",
+    "missing_value_handling": "Derived from launch_date"
+  },
+  {
+    "index": 5,
+    "feature_name": "cat_memorial",
+    "feature_group": "Campaign Metadata",
+    "data_source": "raw_data.csv: category",
+    "data_type": "binary (0/1)",
+    "calculation_method": "One-hot indicator for cat_memorial",
+    "available_within_48h": "Launch t=0",
+    "missing_value_handling": "Unrecognized/missing mapped to cat_other"
+  },
+  {
+    "index": 6,
+    "feature_name": "cat_medical",
+    "feature_group": "Campaign Metadata",
+    "data_source": "raw_data.csv: category",
+    "data_type": "binary (0/1)",
+    "calculation_method": "One-hot indicator for cat_medical",
+    "available_within_48h": "Launch t=0",
+    "missing_value_handling": "Unrecognized/missing mapped to cat_other"
+  },
+  {
+    "index": 7,
+    "feature_name": "cat_animals",
+    "feature_group": "Campaign Metadata",
+    "data_source": "raw_data.csv: category",
+    "data_type": "binary (0/1)",
+    "calculation_method": "One-hot indicator for cat_animals",
+    "available_within_48h": "Launch t=0",
+    "missing_value_handling": "Unrecognized/missing mapped to cat_other"
+  },
+  {
+    "index": 8,
+    "feature_name": "cat_emergency",
+    "feature_group": "Campaign Metadata",
+    "data_source": "raw_data.csv: category",
+    "data_type": "binary (0/1)",
+    "calculation_method": "One-hot indicator for cat_emergency",
+    "available_within_48h": "Launch t=0",
+    "missing_value_handling": "Unrecognized/missing mapped to cat_other"
+  },
+  {
+    "index": 9,
+    "feature_name": "cat_financial_emergency",
+    "feature_group": "Campaign Metadata",
+    "data_source": "raw_data.csv: category",
+    "data_type": "binary (0/1)",
+    "calculation_method": "One-hot indicator for cat_financial_emergency",
+    "available_within_48h": "Launch t=0",
+    "missing_value_handling": "Unrecognized/missing mapped to cat_other"
+  },
+  {
+    "index": 10,
+    "feature_name": "cat_other",
+    "feature_group": "Campaign Metadata",
+    "data_source": "raw_data.csv: category",
+    "data_type": "binary (0/1)",
+    "calculation_method": "One-hot indicator for cat_other",
+    "available_within_48h": "Launch t=0",
+    "missing_value_handling": "Unrecognized/missing mapped to cat_other"
+  },
+  {
+    "index": 11,
+    "feature_name": "country_us",
+    "feature_group": "Campaign Metadata",
+    "data_source": "raw_data.csv: country",
+    "data_type": "binary (0/1)",
+    "calculation_method": "One-hot indicator for country_us",
+    "available_within_48h": "Launch t=0",
+    "missing_value_handling": "Unrecognized/missing mapped to country_other"
+  },
+  {
+    "index": 12,
+    "feature_name": "country_ca",
+    "feature_group": "Campaign Metadata",
+    "data_source": "raw_data.csv: country",
+    "data_type": "binary (0/1)",
+    "calculation_method": "One-hot indicator for country_ca",
+    "available_within_48h": "Launch t=0",
+    "missing_value_handling": "Unrecognized/missing mapped to country_other"
+  },
+  {
+    "index": 13,
+    "feature_name": "country_gb",
+    "feature_group": "Campaign Metadata",
+    "data_source": "raw_data.csv: country",
+    "data_type": "binary (0/1)",
+    "calculation_method": "One-hot indicator for country_gb",
+    "available_within_48h": "Launch t=0",
+    "missing_value_handling": "Unrecognized/missing mapped to country_other"
+  },
+  {
+    "index": 14,
+    "feature_name": "country_au",
+    "feature_group": "Campaign Metadata",
+    "data_source": "raw_data.csv: country",
+    "data_type": "binary (0/1)",
+    "calculation_method": "One-hot indicator for country_au",
+    "available_within_48h": "Launch t=0",
+    "missing_value_handling": "Unrecognized/missing mapped to country_other"
+  },
+  {
+    "index": 15,
+    "feature_name": "country_other",
+    "feature_group": "Campaign Metadata",
+    "data_source": "raw_data.csv: country",
+    "data_type": "binary (0/1)",
+    "calculation_method": "One-hot indicator for country_other",
+    "available_within_48h": "Launch t=0",
+    "missing_value_handling": "Unrecognized/missing mapped to country_other"
+  },
+  {
+    "index": 16,
+    "feature_name": "description_length",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "len(description) in characters",
+    "available_within_48h": "Available at launch (caveat: MDCC scrape reflects snapshot copy; edit timestamps unavailable)",
+    "missing_value_handling": "Empty string -> 0.0"
+  },
+  {
+    "index": 17,
+    "feature_name": "description_word_count",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "Count of regex word tokens [a-z]+",
+    "available_within_48h": "Available at launch (same snapshot caveat)",
+    "missing_value_handling": "Empty string -> 0.0"
+  },
+  {
+    "index": 18,
+    "feature_name": "sentence_count",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "Non-empty [.!?]+ split count (min 1)",
+    "available_within_48h": "Available at launch (same snapshot caveat)",
+    "missing_value_handling": "Minimum 1 sentence"
+  },
+  {
+    "index": 19,
+    "feature_name": "avg_word_length",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "sum(len(w)) / word_count",
+    "available_within_48h": "Available at launch (same snapshot caveat)",
+    "missing_value_handling": "0.0 if 0 words"
+  },
+  {
+    "index": 20,
+    "feature_name": "readability_score",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "Clamped Automated Readability Index [0, 100]",
+    "available_within_48h": "Available at launch (same snapshot caveat)",
+    "missing_value_handling": "0.0 if 0 words"
+  },
+  {
+    "index": 21,
+    "feature_name": "sentiment_pos_ratio",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "Count(positive lexicon hits) / word_count",
+    "available_within_48h": "Available at launch (same snapshot caveat)",
+    "missing_value_handling": "0.0 if 0 words"
+  },
+  {
+    "index": 22,
+    "feature_name": "sentiment_neg_ratio",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "Count(crisis/urgency lexicon hits) / word_count",
+    "available_within_48h": "Available at launch (same snapshot caveat)",
+    "missing_value_handling": "0.0 if 0 words"
+  },
+  {
+    "index": 23,
+    "feature_name": "sentiment_polarity_net",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "sentiment_pos_ratio - sentiment_neg_ratio",
+    "available_within_48h": "Available at launch (same snapshot caveat)",
+    "missing_value_handling": "0.0 if 0 words"
+  },
+  {
+    "index": 24,
+    "feature_name": "tfidf_and",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "TF(term='and') * train_IDF(term) over train top-20 vocabulary",
+    "available_within_48h": "Available at launch (IDF fitted on train split only; same snapshot caveat)",
+    "missing_value_handling": "0.0 if word count is 0 or term absent"
+  },
+  {
+    "index": 25,
+    "feature_name": "tfidf_the",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "TF(term='the') * train_IDF(term) over train top-20 vocabulary",
+    "available_within_48h": "Available at launch (IDF fitted on train split only; same snapshot caveat)",
+    "missing_value_handling": "0.0 if word count is 0 or term absent"
+  },
+  {
+    "index": 26,
+    "feature_name": "tfidf_for",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "TF(term='for') * train_IDF(term) over train top-20 vocabulary",
+    "available_within_48h": "Available at launch (IDF fitted on train split only; same snapshot caveat)",
+    "missing_value_handling": "0.0 if word count is 0 or term absent"
+  },
+  {
+    "index": 27,
+    "feature_name": "tfidf_help",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "TF(term='help') * train_IDF(term) over train top-20 vocabulary",
+    "available_within_48h": "Available at launch (IDF fitted on train split only; same snapshot caveat)",
+    "missing_value_handling": "0.0 if word count is 0 or term absent"
+  },
+  {
+    "index": 28,
+    "feature_name": "tfidf_this",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "TF(term='this') * train_IDF(term) over train top-20 vocabulary",
+    "available_within_48h": "Available at launch (IDF fitted on train split only; same snapshot caveat)",
+    "missing_value_handling": "0.0 if word count is 0 or term absent"
+  },
+  {
+    "index": 29,
+    "feature_name": "tfidf_you",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "TF(term='you') * train_IDF(term) over train top-20 vocabulary",
+    "available_within_48h": "Available at launch (IDF fitted on train split only; same snapshot caveat)",
+    "missing_value_handling": "0.0 if word count is 0 or term absent"
+  },
+  {
+    "index": 30,
+    "feature_name": "tfidf_with",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "TF(term='with') * train_IDF(term) over train top-20 vocabulary",
+    "available_within_48h": "Available at launch (IDF fitted on train split only; same snapshot caveat)",
+    "missing_value_handling": "0.0 if word count is 0 or term absent"
+  },
+  {
+    "index": 31,
+    "feature_name": "tfidf_was",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "TF(term='was') * train_IDF(term) over train top-20 vocabulary",
+    "available_within_48h": "Available at launch (IDF fitted on train split only; same snapshot caveat)",
+    "missing_value_handling": "0.0 if word count is 0 or term absent"
+  },
+  {
+    "index": 32,
+    "feature_name": "tfidf_will",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "TF(term='will') * train_IDF(term) over train top-20 vocabulary",
+    "available_within_48h": "Available at launch (IDF fitted on train split only; same snapshot caveat)",
+    "missing_value_handling": "0.0 if word count is 0 or term absent"
+  },
+  {
+    "index": 33,
+    "feature_name": "tfidf_that",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "TF(term='that') * train_IDF(term) over train top-20 vocabulary",
+    "available_within_48h": "Available at launch (IDF fitted on train split only; same snapshot caveat)",
+    "missing_value_handling": "0.0 if word count is 0 or term absent"
+  },
+  {
+    "index": 34,
+    "feature_name": "tfidf_are",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "TF(term='are') * train_IDF(term) over train top-20 vocabulary",
+    "available_within_48h": "Available at launch (IDF fitted on train split only; same snapshot caveat)",
+    "missing_value_handling": "0.0 if word count is 0 or term absent"
+  },
+  {
+    "index": 35,
+    "feature_name": "tfidf_have",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "TF(term='have') * train_IDF(term) over train top-20 vocabulary",
+    "available_within_48h": "Available at launch (IDF fitted on train split only; same snapshot caveat)",
+    "missing_value_handling": "0.0 if word count is 0 or term absent"
+  },
+  {
+    "index": 36,
+    "feature_name": "tfidf_family",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "TF(term='family') * train_IDF(term) over train top-20 vocabulary",
+    "available_within_48h": "Available at launch (IDF fitted on train split only; same snapshot caveat)",
+    "missing_value_handling": "0.0 if word count is 0 or term absent"
+  },
+  {
+    "index": 37,
+    "feature_name": "tfidf_all",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "TF(term='all') * train_IDF(term) over train top-20 vocabulary",
+    "available_within_48h": "Available at launch (IDF fitted on train split only; same snapshot caveat)",
+    "missing_value_handling": "0.0 if word count is 0 or term absent"
+  },
+  {
+    "index": 38,
+    "feature_name": "tfidf_has",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "TF(term='has') * train_IDF(term) over train top-20 vocabulary",
+    "available_within_48h": "Available at launch (IDF fitted on train split only; same snapshot caveat)",
+    "missing_value_handling": "0.0 if word count is 0 or term absent"
+  },
+  {
+    "index": 39,
+    "feature_name": "tfidf_can",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "TF(term='can') * train_IDF(term) over train top-20 vocabulary",
+    "available_within_48h": "Available at launch (IDF fitted on train split only; same snapshot caveat)",
+    "missing_value_handling": "0.0 if word count is 0 or term absent"
+  },
+  {
+    "index": 40,
+    "feature_name": "tfidf_his",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "TF(term='his') * train_IDF(term) over train top-20 vocabulary",
+    "available_within_48h": "Available at launch (IDF fitted on train split only; same snapshot caveat)",
+    "missing_value_handling": "0.0 if word count is 0 or term absent"
+  },
+  {
+    "index": 41,
+    "feature_name": "tfidf_our",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "TF(term='our') * train_IDF(term) over train top-20 vocabulary",
+    "available_within_48h": "Available at launch (IDF fitted on train split only; same snapshot caveat)",
+    "missing_value_handling": "0.0 if word count is 0 or term absent"
+  },
+  {
+    "index": 42,
+    "feature_name": "tfidf_time",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "TF(term='time') * train_IDF(term) over train top-20 vocabulary",
+    "available_within_48h": "Available at launch (IDF fitted on train split only; same snapshot caveat)",
+    "missing_value_handling": "0.0 if word count is 0 or term absent"
+  },
+  {
+    "index": 43,
+    "feature_name": "tfidf_thank",
+    "feature_group": "Campaign Textual",
+    "data_source": "raw_data.csv: clean_description / raw_description",
+    "data_type": "float64",
+    "calculation_method": "TF(term='thank') * train_IDF(term) over train top-20 vocabulary",
+    "available_within_48h": "Available at launch (IDF fitted on train split only; same snapshot caveat)",
+    "missing_value_handling": "0.0 if word count is 0 or term absent"
+  },
+  {
+    "index": 44,
+    "feature_name": "donations_first_24h_count",
+    "feature_group": "Early Behavioural",
+    "data_source": "raw_data.csv: donation_time",
+    "data_type": "float64",
+    "calculation_method": "Count of donation events with 0 <= t <= 86,400s",
+    "available_within_48h": "Strictly <= 24h (<= 48h cutoff)",
+    "missing_value_handling": "Empty/missing sequence -> 0.0; negative t excluded"
+  },
+  {
+    "index": 45,
+    "feature_name": "donations_first_24h_amount",
+    "feature_group": "Early Behavioural",
+    "data_source": "raw_data.csv: donation_time, donation_amount",
+    "data_type": "float64",
+    "calculation_method": "Sum(donation_amount) for 0 <= t <= 86,400s",
+    "available_within_48h": "Strictly <= 24h (<= 48h cutoff)",
+    "missing_value_handling": "Empty/missing sequence -> 0.0; negative t excluded"
+  },
+  {
+    "index": 46,
+    "feature_name": "donations_first_48h_count",
+    "feature_group": "Early Behavioural",
+    "data_source": "raw_data.csv: donation_time",
+    "data_type": "float64",
+    "calculation_method": "Count of donation events with 0 <= t <= 172,800s",
+    "available_within_48h": "Strictly <= 48h cutoff",
+    "missing_value_handling": "Empty/missing sequence -> 0.0; negative t excluded"
+  },
+  {
+    "index": 47,
+    "feature_name": "donations_first_48h_amount",
+    "feature_group": "Early Behavioural",
+    "data_source": "raw_data.csv: donation_time, donation_amount",
+    "data_type": "float64",
+    "calculation_method": "Sum(donation_amount) for 0 <= t <= 172,800s",
+    "available_within_48h": "Strictly <= 48h cutoff",
+    "missing_value_handling": "Empty/missing sequence -> 0.0; negative t excluded"
+  },
+  {
+    "index": 48,
+    "feature_name": "early_donation_velocity",
+    "feature_group": "Early Behavioural",
+    "data_source": "raw_data.csv: donation_time, donation_amount",
+    "data_type": "float64",
+    "calculation_method": "donations_first_48h_amount / 48.0 ($/hr)",
+    "available_within_48h": "Strictly <= 48h cutoff",
+    "missing_value_handling": "0.0 if no <=48h donations"
+  },
+  {
+    "index": 49,
+    "feature_name": "early_comment_count",
+    "feature_group": "Early Behavioural",
+    "data_source": "raw_data.csv: comment_time",
+    "data_type": "float64",
+    "calculation_method": "Count of comments with 0 <= t <= 172,800s",
+    "available_within_48h": "Strictly <= 48h cutoff",
+    "missing_value_handling": "Empty/missing sequence -> 0.0; negative t excluded"
+  },
+  {
+    "index": 50,
+    "feature_name": "early_comment_density",
+    "feature_group": "Early Behavioural",
+    "data_source": "raw_data.csv: comment_time, donation_time",
+    "data_type": "float64",
+    "calculation_method": "early_comment_count / max(1, donations_first_48h_count)",
+    "available_within_48h": "Strictly <= 48h cutoff",
+    "missing_value_handling": "0.0 denominator guarded via max(1, count)"
+  },
+  {
+    "index": 51,
+    "feature_name": "early_update_count",
+    "feature_group": "Early Behavioural",
+    "data_source": "raw_data.csv: update_time",
+    "data_type": "float64",
+    "calculation_method": "Count of creator updates with 0 <= t <= 172,800s",
+    "available_within_48h": "Strictly <= 48h cutoff",
+    "missing_value_handling": "Empty/missing sequence -> 0.0; negative t excluded"
+  },
+  {
+    "index": 52,
+    "feature_name": "early_update_frequency",
+    "feature_group": "Early Behavioural",
+    "data_source": "raw_data.csv: update_time",
+    "data_type": "float64",
+    "calculation_method": "early_update_count / 48.0 (updates/hr)",
+    "available_within_48h": "Strictly <= 48h cutoff",
+    "missing_value_handling": "0.0 if no <=48h updates"
+  },
+  {
+    "index": 53,
+    "feature_name": "has_cover_photo",
+    "feature_group": "Image Metadata",
+    "data_source": "raw_data.csv: cover_photo (boolean/filename metadata)",
+    "data_type": "binary (0/1)",
+    "calculation_method": "1.0 if cover_photo indicates image presence else 0.0 (metadata only, no CNN)",
+    "available_within_48h": "Launch/snapshot metadata (edit timestamp unavailable)",
+    "missing_value_handling": "Missing/empty -> 0.0"
+  },
+  {
+    "index": 54,
+    "feature_name": "num_body_photos",
+    "feature_group": "Image Metadata",
+    "data_source": "raw_data.csv: num_photo_main_body (count metadata)",
+    "data_type": "float64",
+    "calculation_method": "Count of inline body photos (metadata only, no CNN)",
+    "available_within_48h": "Launch/snapshot metadata (edit timestamp unavailable)",
+    "missing_value_handling": "Missing/null -> 0.0"
+  },
+  {
+    "index": 55,
+    "feature_name": "total_photo_count",
+    "feature_group": "Image Metadata",
+    "data_source": "raw_data.csv: cover_photo + num_photo_main_body",
+    "data_type": "float64",
+    "calculation_method": "has_cover_photo + num_body_photos",
+    "available_within_48h": "Launch/snapshot metadata (edit timestamp unavailable)",
+    "missing_value_handling": "Derived sum"
+  }
+]

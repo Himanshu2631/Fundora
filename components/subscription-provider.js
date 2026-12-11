@@ -135,7 +135,7 @@ export function SubscriptionProvider({ children }) {
     }
   };
 
-  const donate = async (amount, charityId = null, description = "One-Time Donation") => {
+  const donate = async (amount, charityId = null, description = "One-Time Donation", campaignId = null) => {
     if (!user) throw new Error("Must be logged in to donate");
     setLoading(true);
     setError(null);
@@ -143,7 +143,7 @@ export function SubscriptionProvider({ children }) {
       const res = await fetch("/api/stripe/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode: "payment", amount, charityId, description }),
+        body: JSON.stringify({ mode: "payment", amount, charityId, campaignId, description }),
       });
       const data = await res.json();
       if (!res.ok) {

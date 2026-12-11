@@ -1,0 +1,41 @@
+[
+  {
+    "fixture_expected": "LOW",
+    "title": "Emergency Pediatric Surgery Fund - Verified Hospital Partner",
+    "goal_usd": 5000,
+    "raised_48h_usd": 4200,
+    "risk_probability": 0.1134,
+    "viability_score": 89,
+    "risk_level": "LOW RISK",
+    "model_version": "xgboost_mdcc_48h_v1",
+    "explanation_output_type": "raw_margin_log_odds",
+    "top_risk_factor": "Contextual usage or absence of keyword 'the' relative to campaign needs. (Keyword: the: 0, +0.295 log-odds / 6.0% share)",
+    "top_supporting_factor": "Realistic, well-sized funding goal facilitates goal achievement. (Funding Goal: $5,000.00, -1.186 log-odds / 24.0% share)"
+  },
+  {
+    "fixture_expected": "MEDIUM",
+    "title": "Community Solar Microgrid Expansion for Two Villages",
+    "goal_usd": 10000,
+    "raised_48h_usd": 6100,
+    "risk_probability": 0.5087,
+    "viability_score": 49,
+    "risk_level": "MEDIUM RISK",
+    "model_version": "xgboost_mdcc_48h_v1",
+    "explanation_output_type": "raw_margin_log_odds",
+    "top_risk_factor": "Large financial goal creates a higher threshold for full funding. (Funding Goal: $10,000.00, +0.423 log-odds / 11.5% share)",
+    "top_supporting_factor": "Substantial 48h funding jumpstarts progress toward the goal. (48h Raised Amount: $6,100.00, -1.162 log-odds / 31.4% share)"
+  },
+  {
+    "fixture_expected": "HIGH",
+    "title": "Large Regional Infrastructure Grant Without Initial Commitments",
+    "goal_usd": 50000,
+    "raised_48h_usd": 0,
+    "risk_probability": 0.9829,
+    "viability_score": 2,
+    "risk_level": "HIGH RISK",
+    "model_version": "xgboost_mdcc_48h_v1",
+    "explanation_output_type": "raw_margin_log_odds",
+    "top_risk_factor": "Large financial goal creates a higher threshold for full funding. (Funding Goal: $50,000.00, +1.766 log-odds / 26.3% share)",
+    "top_supporting_factor": "Rapid Day-1 donor turnout demonstrates high immediate urgency and backing. (24h Donation Count: 0, -0.762 log-odds / 11.4% share)"
+  }
+]

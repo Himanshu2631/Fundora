@@ -1,0 +1,25 @@
+{
+  "bundle_id": "random_forest_mdcc_48h_v1",
+  "model_id": "random_forest_mdcc_48h_v1",
+  "model_name": "Random Forest Champion",
+  "model_type": "RandomForestClassifier",
+  "model_version": "1.0.0",
+  "feature_schema_version": "mdcc_48h_56_legacy_rf_v1",
+  "n_features": 56,
+  "explanation_output_type": "raw_probability_rf",
+  "calibration": "Platt Scaling (Sigmoid)",
+  "calibration_input_space": "raw_probability_rf",
+  "is_rollback_bundle": true,
+  "files": {
+    "model_joblib": "../../random_forest_champion.joblib",
+    "calibrator_joblib": "../../platt_calibrator.joblib",
+    "metadata_joblib": "../../champion_metadata.joblib",
+    "preprocessing_config": "preprocessing_config.json"
+  },
+  "artifact_hashes_sha256": {
+    "../../random_forest_champion.joblib": "3f20d79e038bc77d35730abee608176d4071b51fb352c4d339c8ef3e82b3dc16",
+    "../../platt_calibrator.joblib": "0bb1e5c2ac1d4106324d9a126833a605372c7e3e25db4f99b969b544f61bdf3a",
+    "../../champion_metadata.joblib": "78db27ea6b77d29f415135cfd61f3bc3cc3bf792ab3cb91010c842f77c713826",
+    "preprocessing_config.json": "09913cc6e3cecbbee27a6805787221b6e566ebfe912dc25ab1c6a46b08e755bd"
+  }
+}

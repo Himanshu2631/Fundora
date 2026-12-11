@@ -17,6 +17,7 @@ import {
   isSandboxStripePayment,
   isVerifiedRealPayment,
 } from "../lib/payments.js";
+import { getRuntimeSecurityPolicy } from "../lib/runtimeMode.js";
 
 /**
  * Per-(userId:periodMonth) in-process mutex map used when executing fallback
@@ -451,10 +452,8 @@ export async function awardPaymentImpactPoints(payment, { supabase: supabaseOver
     return { eligible: false, points_awarded: 0, reason: "mock_payment_excluded" };
   }
 
-  const isLiveEnvironment =
-    process.env.VERCEL_ENV === "production" ||
-    String(process.env.STRIPE_SECRET_KEY || "").trim().startsWith("sk_live_");
-  if (isLiveEnvironment && isSandboxStripePayment(payment)) {
+  const policy = getRuntimeSecurityPolicy();
+  if (!policy.allowSandboxImpactPoints && isSandboxStripePayment(payment)) {
     return { eligible: false, points_awarded: 0, reason: "sandbox_payment_in_live_environment" };
   }
 
@@ -468,7 +467,10 @@ export async function awardPaymentImpactPoints(payment, { supabase: supabaseOver
   }
 
   const paymentType = payment.payment_type || "subscription";
-  const periodMonth = getKolkataPeriodMonth(payment.created_at || new Date());
+  // Use authoritative billing/event timestamp before DB insertion created_at so delayed month-end webhooks credit the right Asia/Kolkata period
+  const authoritativeTimestamp =
+    payment.event_occurred_at || payment.billing_period_start || payment.created_at || new Date();
+  const periodMonth = getKolkataPeriodMonth(authoritativeTimestamp);
   const sourceReference = `payment:${payment.id}`;
   const idempotencyKey = `award:payment:${payment.id}`;
 
@@ -622,10 +624,8 @@ export async function qualifyAndRewardReferralForPayment(payment, { supabase: su
   if (!payment || !payment.id || !payment.user_id) return null;
   if (!isVerifiedRealPayment(payment)) return null;
 
-  const isLiveEnvironment =
-    process.env.VERCEL_ENV === "production" ||
-    String(process.env.STRIPE_SECRET_KEY || "").trim().startsWith("sk_live_");
-  if (isLiveEnvironment && isSandboxStripePayment(payment)) {
+  const refPolicy = getRuntimeSecurityPolicy();
+  if (!refPolicy.allowSandboxImpactPoints && isSandboxStripePayment(payment)) {
     return null;
   }
 
@@ -667,7 +667,9 @@ export async function qualifyAndRewardReferralForPayment(payment, { supabase: su
   }
 
   const nowIso = new Date().toISOString();
-  const periodMonth = getKolkataPeriodMonth(payment.created_at || nowIso);
+  const periodMonth = getKolkataPeriodMonth(
+    payment.event_occurred_at || payment.billing_period_start || payment.created_at || nowIso
+  );
 
   const awardRes = await awardImpactPoints(
     {

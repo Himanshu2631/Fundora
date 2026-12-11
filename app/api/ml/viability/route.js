@@ -4,6 +4,7 @@ import { verifyAdminUser } from "../../../../lib/ml/adminAssessmentService.js";
 import { createServer } from "../../../../lib/supabase-server.js";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 120;
 
 /**
  * POST /api/ml/viability

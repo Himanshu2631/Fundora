@@ -281,6 +281,18 @@ class FactorExplanation(BaseModel):
 class ExplanationPayload(BaseModel):
     """SHAP-based transparent explanation container."""
     base_rate_risk: float = Field(..., description="Baseline risk probability in training population")
+    explanation_output_type: Optional[str] = Field(
+        default=None,
+        description="Output space of SHAP attributions ('raw_margin_log_odds' or 'raw_probability_rf')"
+    )
+    base_rate_margin: Optional[float] = Field(
+        default=None,
+        description="TreeExplainer base value in raw margin log-odds space when applicable"
+    )
+    margin_to_probability_trace: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description="Step-by-step transformation from raw margin -> raw prob -> calibrated prob"
+    )
     top_risk_factors: List[str] = Field(..., description="Top human-readable factors increasing funding risk")
     top_supporting_factors: List[str] = Field(..., description="Top human-readable factors supporting viability")
     detailed_risk_factors: Optional[List[Dict[str, Any]]] = Field(
@@ -294,10 +306,15 @@ class ExplanationPayload(BaseModel):
 
 class ModelInfo(BaseModel):
     """Metadata for active champion classifier."""
-    name: str = Field(default="Random Forest Champion", description="Champion model identifier")
-    model_type: str = Field(default="RandomForestClassifier", description="Underlying model class")
+    name: str = Field(default="XGBoost Champion", description="Champion model identifier")
+    model_type: str = Field(default="XGBClassifier", description="Underlying model class")
+    version: Optional[str] = Field(default="xgboost_mdcc_48h_v1", description="Semantic serving bundle version")
+    bundle_id: Optional[str] = Field(default="xgboost_mdcc_48h_v1", description="Active versioned model bundle identifier")
+    feature_schema_version: Optional[str] = Field(default="mdcc_48h_56_v1", description="Feature engineering schema version")
     n_features: int = Field(default=56, description="Total number of input features")
-    calibration: str = Field(default="Platt Scaling (Sigmoid)", description="Post-hoc probability calibration method")
+    calibration: str = Field(default="Platt Scaling on Raw Margin (Val-fitted)", description="Post-hoc probability calibration method")
+    explanation_output_type: Optional[str] = Field(default="raw_margin_log_odds", description="SHAP explanation output space")
+    artifact_sha256: Optional[str] = Field(default=None, description="SHA-256 digest of the active serialized model binary")
 
 class ViabilityPredictionResponse(BaseModel):
     """
@@ -305,11 +322,23 @@ class ViabilityPredictionResponse(BaseModel):
     """
     campaign_id: str = Field(..., description="Campaign identifier")
     risk_probability: float = Field(..., description="Calibrated risk probability P(y=1) in [0.0, 1.0]")
+    raw_risk_probability: Optional[float] = Field(
+        default=None,
+        description="Uncalibrated model P(y=1) prior to post-hoc Platt calibration"
+    )
     viability_score: int = Field(..., ge=0, le=100, description="Campaign Viability Score in [0, 100]")
     risk_level: str = Field(..., description="Viability tier: LOW RISK (70-100), MEDIUM RISK (40-69), or HIGH RISK (0-39)")
     prediction_horizon_hours: int = Field(default=48, description="Prediction cutoff in hours after launch")
     model: ModelInfo = Field(default_factory=ModelInfo, description="Active champion model info")
     explanation: ExplanationPayload = Field(..., description="SHAP feature attribution explanation")
+    data_quality_warnings: List[str] = Field(
+        default_factory=list,
+        description="Non-fatal input compatibility/domain warnings (e.g. non-US currency, sparse description)"
+    )
+    research_benchmark_status: str = Field(
+        default="External Crowdfunding Viability Benchmark (GoFundMe Reference)",
+        description="Explicit research provenance label"
+    )
     research_disclaimer: str = Field(
         default=(
             "The model provides decision support for campaign funding viability and does not "
@@ -323,9 +352,16 @@ class PredictorStatusResponse(BaseModel):
     """Schema for model initialization and pipeline status queries."""
     status: str = Field(..., description="Predictor status code ('ready' or 'not_loaded')")
     model_loaded: bool = Field(..., description="Whether champion model is loaded in memory")
+    active_bundle: Optional[str] = Field(None, description="Active model serving bundle ID")
+    model_name: Optional[str] = Field(None, description="Human-readable champion model name")
     model_type: Optional[str] = Field(None, description="Model class name")
+    model_version: Optional[str] = Field(None, description="Model bundle version")
+    feature_schema_version: Optional[str] = Field(None, description="Expected feature schema identifier")
+    explanation_output_type: Optional[str] = Field(None, description="SHAP output space")
     n_features: Optional[int] = Field(None, description="Number of expected input features")
     calibration_status: Optional[str] = Field(None, description="Identified calibration state")
+    rollback_available: bool = Field(default=True, description="Whether immutable RF rollback bundle exists")
+    rollback_bundle: Optional[str] = Field(default="random_forest_mdcc_48h_v1", description="Rollback bundle identifier")
     message: str = Field(..., description="Human-readable status description")
 
 class ErrorResponse(BaseModel):

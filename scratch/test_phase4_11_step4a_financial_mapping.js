@@ -285,7 +285,7 @@ async function runStep4ATests() {
   // TEST 7: Schema compatibility with live FastAPI service (port 8000)
   // --------------------------------------------------------------------------
   {
-    process.env.ML_API_URL = "http://127.0.0.1:8000";
+    process.env.ML_API_URL = process.env.ML_API_URL || "http://127.0.0.1:8000";
 
     // 7A: Test payload with verified allocated donations
     const mockSelections = [

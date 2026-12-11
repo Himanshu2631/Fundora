@@ -1,0 +1,6 @@
+variant,calibration_fit_split,accuracy,balanced_accuracy,precision,recall,f1_score,specificity,roc_auc,pr_auc_trapezoidal,average_precision,brier_score,log_loss,ece,mce
+Hard-Label Majority Baseline (p=1.0),None,0.7628,0.5,0.7628,1.0,0.8654,0.0,0.5,0.7634,0.7628,0.2372,8.1935,0.2372,0.2372
+Constant Train-Prevalence Baseline (p=0.7798),Train Prevalence,0.7628,0.5,0.7628,1.0,0.8654,0.0,0.5,0.7634,0.7628,0.1812,0.5487,0.017,0.017
+XGBoost Raw (Weighted scale_pos_weight=0.2823),None (Raw),0.8484,0.8427,0.9422,0.8536,0.8957,0.8318,0.9274,0.9717,0.9717,0.1064,0.3412,0.1346,0.3766
+XGBoost + Platt Scaling (Raw Margin),"Validation (n=2,228)",0.8951,0.8342,0.9156,0.95,0.9325,0.7183,0.9274,0.9717,0.9717,0.0797,0.2681,0.0216,0.1303
+XGBoost + Isotonic Sensitivity,"Validation (n=2,228)",0.8955,0.8175,0.9037,0.9659,0.9338,0.6692,0.9263,0.9697,0.9683,0.0789,0.3015,0.009,0.4171

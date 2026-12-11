@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Phase 4.3 Step 3 - Assessment Runner Unit Tests
  *
  * Tests runCampaignViabilityAssessment() across all required cases:
@@ -215,8 +215,9 @@ async function runTests() {
   // ────────────────────────────────────────────────────────────
   // TEST 1: Eligible campaign -> ML -> storage -> success
   // ────────────────────────────────────────────────────────────
+  const liveMlUrl = process.env.ML_API_URL || "http://127.0.0.1:8000";
   console.log("\n[TEST 1] Eligible campaign - full pipeline");
-  process.env.ML_API_URL = "http://127.0.0.1:8000";
+  process.env.ML_API_URL = liveMlUrl;
   const db1 = createMockClient({ hasExistingAssessment: false });
 
   const res1 = await runCampaignViabilityAssessment("CH-RUNNER-01", {
@@ -289,7 +290,7 @@ async function runTests() {
     now: NOW_PAST_48H,
   });
 
-  process.env.ML_API_URL = "http://127.0.0.1:8000";  // Restore
+  process.env.ML_API_URL = liveMlUrl;  // Restore
 
   const t4a = check(res4.success === false, "result.success === false", res4.success);
   const t4b = check(res4.skipped === false, "result.skipped === false", res4.skipped);
@@ -309,7 +310,7 @@ async function runTests() {
   // TEST 5: Successful assessment - field verification
   // ────────────────────────────────────────────────────────────
   console.log("\n[TEST 5] Successful assessment - field verification");
-  process.env.ML_API_URL = "http://127.0.0.1:8000";
+  process.env.ML_API_URL = liveMlUrl;
   const db5 = createMockClient({ hasExistingAssessment: false });
 
   const res5 = await runCampaignViabilityAssessment("CH-RUNNER-01", {
@@ -363,7 +364,7 @@ async function runTests() {
   // TEST 6: Repeat execution - idempotency (no duplicate)
   // ────────────────────────────────────────────────────────────
   console.log("\n[TEST 6] Repeat execution - idempotency check");
-  process.env.ML_API_URL = "http://127.0.0.1:8000";
+  process.env.ML_API_URL = liveMlUrl;
 
   // Use a client that tracks stored assessments and reflects them in SELECT
   // (simulates the DB state after the first insertion)

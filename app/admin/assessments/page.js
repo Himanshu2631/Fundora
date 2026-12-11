@@ -1,9 +1,11 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { verifyAdminUser } from "@/lib/ml/adminAssessmentService";
+import { getObjective5ResearchSummary } from "@/lib/ml/researchSummaryService";
 import { createServer } from "@/lib/supabase-server";
 import ViabilitySummarySection from "@/components/admin/ViabilitySummarySection";
 import CampaignViabilityTable from "@/components/admin/CampaignViabilityTable";
+import ResearchEvaluationSection from "@/components/admin/ResearchEvaluationSection";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -40,6 +42,8 @@ export default async function AdminAssessmentsPage() {
     redirect("/admin-login");
   }
 
+  const research = await getObjective5ResearchSummary(supabase);
+
   return (
     <div className="p-6 md:p-8 space-y-8 max-w-6xl mx-auto">
       <div className="pb-4 border-b border-[#162520]">
@@ -55,6 +59,7 @@ export default async function AdminAssessmentsPage() {
       </div>
       <ViabilitySummarySection />
       <CampaignViabilityTable />
+      <ResearchEvaluationSection research={research} />
     </div>
   );
 }

@@ -1,0 +1,11 @@
+ml/data/
+ml/research_outputs/
+ml/experiments/
+__pycache__/
+*.pyc
+.git/
+node_modules/
+.next/
+scratch/
+*.png
+*.csv

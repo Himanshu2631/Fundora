@@ -1,0 +1,20 @@
+{
+  "measured_at_utc": "2026-12-11T12:09:55Z",
+  "bundle_sizes_bytes": {
+    "xgboost_mdcc_48h_v1": 823749,
+    "random_forest_mdcc_48h_v1_total": 827691,
+    "xgboost_compact_25_v1": 396378,
+    "inference_python_code": 385923,
+    "total_container_ml_payload_bytes": 2037363
+  },
+  "latency_ms": {
+    "startup_load_ms": 861.21,
+    "single_request_with_shap_mean_ms": 64.36,
+    "single_request_with_shap_max_ms": 160.53
+  },
+  "python_traced_memory_mb": {
+    "after_startup_current_mb": 2.15,
+    "peak_during_startup_mb": 4.7,
+    "peak_during_inference_and_shap_mb": 4.7
+  }
+}

@@ -76,7 +76,9 @@ class TestFastAPIHardenedSuite(unittest.TestCase):
         data = response.json()
         self.assertEqual(data["status"], "ready")
         self.assertTrue(data["model_loaded"])
-        self.assertEqual(data["model_type"], "RandomForestClassifier")
+        self.assertEqual(data["model_type"], "XGBClassifier")
+        self.assertEqual(data["active_bundle"], "xgboost_mdcc_48h_v1")
+        self.assertTrue(data["rollback_available"])
         self.assertEqual(data["n_features"], 56)
         self.assertIn("Platt Scaling", data["calibration_status"])
         # Ensure no filesystem paths or secret keys leak
@@ -126,11 +128,14 @@ class TestFastAPIHardenedSuite(unittest.TestCase):
         self.assertIn("risk_level", data)
         self.assertEqual(data["prediction_horizon_hours"], 48)
 
-        # Validate model metadata
-        self.assertEqual(data["model"]["name"], "Random Forest Champion")
-        self.assertEqual(data["model"]["model_type"], "RandomForestClassifier")
+        # Validate model metadata (Objective 5 XGBoost Champion active default)
+        self.assertEqual(data["model"]["name"], "XGBoost Champion")
+        self.assertEqual(data["model"]["model_type"], "XGBClassifier")
+        self.assertEqual(data["model"]["version"], "xgboost_mdcc_48h_v1")
         self.assertEqual(data["model"]["n_features"], 56)
-        self.assertEqual(data["model"]["calibration"], "Platt Scaling (Sigmoid)")
+        self.assertEqual(data["model"]["explanation_output_type"], "raw_margin_log_odds")
+        self.assertIn("Platt Scaling", data["model"]["calibration"])
+        self.assertEqual(data["research_benchmark_status"], "External Crowdfunding Viability Benchmark (GoFundMe Reference)")
 
         # Validate explanation container
         self.assertIn("explanation", data)
@@ -247,9 +252,12 @@ class TestFastAPIHardenedSuite(unittest.TestCase):
             self.assertTrue(len(factor) > 10)
 
     def test_08_exact_56_feature_compatibility_and_ordering(self):
-        """8. Verify feature extraction produces exact 56 features matching champion_metadata.joblib."""
-        meta = joblib.load(settings.METADATA_ARTIFACT_PATH)
-        expected_feature_names = meta.get("feature_names", [])
+        """8. Verify feature extraction produces exact 56 features matching active bundle preprocessing_config."""
+        import json as _json
+        import os as _os
+        preproc_path = _os.path.join(settings.BUNDLES_DIR, settings.ACTIVE_MODEL_BUNDLE, "preprocessing_config.json")
+        with open(preproc_path, "r", encoding="utf-8") as f:
+            expected_feature_names = _json.load(f).get("feature_names", [])
         self.assertEqual(len(expected_feature_names), 56)
 
         sample_request = CampaignAssessmentRequest(
@@ -481,7 +489,7 @@ class TestFastAPIHardenedSuite(unittest.TestCase):
         self.assertEqual(resp_docs.status_code, 200)
 
     def test_20_truthful_model_metadata(self):
-        """20. Verify model metadata uses truthful identifier 'Random Forest Champion' without fabricated versions."""
+        """20. Verify model metadata uses truthful versioned identifier 'xgboost_mdcc_48h_v1'."""
         payload = {
             "campaign_id": "CAMP_META_VERIFY",
             "title": "Model Metadata Verification",
@@ -494,9 +502,49 @@ class TestFastAPIHardenedSuite(unittest.TestCase):
         response = self.client.post("/predict/viability", json=payload)
         self.assertEqual(response.status_code, 200)
         data = response.json()
-        self.assertEqual(data["model"]["name"], "Random Forest Champion")
-        self.assertEqual(data["model"]["model_type"], "RandomForestClassifier")
+        self.assertEqual(data["model"]["name"], "XGBoost Champion")
+        self.assertEqual(data["model"]["model_type"], "XGBClassifier")
+        self.assertEqual(data["model"]["version"], "xgboost_mdcc_48h_v1")
+        self.assertEqual(data["model"]["feature_schema_version"], "mdcc_48h_56_v1")
         self.assertEqual(data["model"]["n_features"], 56)
+
+    def test_23_rollback_to_random_forest_bundle(self):
+        """23. Verify safe instant rollback to immutable random_forest_mdcc_48h_v1 bundle."""
+        rf_predictor = ViabilityPredictor()
+        rf_predictor.load_artifacts(bundle_name="random_forest_mdcc_48h_v1")
+        self.assertTrue(rf_predictor.is_loaded)
+        self.assertEqual(rf_predictor.model.__class__.__name__, "RandomForestClassifier")
+        self.assertEqual(rf_predictor.explanation_output_type, "raw_probability_rf")
+        sample = CampaignAssessmentRequest(
+            campaign_id="CAMP_ROLLBACK_RF",
+            title="Rollback Check Campaign",
+            description="Testing Random Forest rollback inference with Platt probability calibration.",
+            goal=4000.0,
+            category="Medical",
+            country="US",
+            launch_date="2026-09-01T10:00:00Z",
+        )
+        res = rf_predictor.predict(sample)
+        self.assertEqual(res.model.name, "Random Forest Champion")
+        self.assertEqual(res.model.model_type, "RandomForestClassifier")
+        self.assertEqual(res.explanation.explanation_output_type, "raw_probability_rf")
+        self.assertTrue(any("rollback mode" in w for w in res.data_quality_warnings))
+
+    def test_24_viability_score_boundary_consistency(self):
+        """24. Verify viability score rounding and risk tier boundary thresholds."""
+        from ml.api.predictor import compute_viability_score
+        from ml.explainability.local_explainer import get_risk_level
+        for p, expected_s, expected_tier in [
+            (0.0, 100, "LOW RISK"),
+            (0.30, 70, "LOW RISK"),
+            (0.31, 69, "MEDIUM RISK"),
+            (0.60, 40, "MEDIUM RISK"),
+            (0.61, 39, "HIGH RISK"),
+            (1.0, 0, "HIGH RISK"),
+        ]:
+            s = compute_viability_score(p)
+            self.assertEqual(s, expected_s)
+            self.assertEqual(get_risk_level(float(s)), expected_tier)
 
     def test_21_optional_api_key_authentication(self):
         """21. Verify X-ML-API-Key enforcement when ML_API_KEY is configured."""

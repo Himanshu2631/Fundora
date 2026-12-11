@@ -47,3 +47,8 @@ ml/data/*.pickle
 ml/data/*.pkl
 ml/data/processed/
 ml/data/raw/
+ml/research_outputs/objective4/candidate_models/
+
+# Python caches
+**/__pycache__/
+*.py[cod]

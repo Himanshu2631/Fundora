@@ -10,7 +10,7 @@ This guide provides exact instructions to run, demonstrate, and verify all three
    - **Node.js `20+`** (verified on `v24.12.0`) and **npm** (`11+`).
    - **Python `3.10+`** (verified on `.venv` Python `3.13`) with dependencies from `ml/requirements.txt`.
    - **Stripe CLI** (installed on Windows, authenticated to Stripe Sandbox).
-   - **Supabase CLI** (already applied `22/22` migrations to `Fundora-Staging`, ref `wdaergsaridjapfqxrdh`).
+   - **Supabase CLI** (already applied `23/23` migrations to `Fundora-Staging`, ref `wdaergsaridjapfqxrdh`).
    - Modern Web Browser (Google Chrome or Microsoft Edge).
 2. **Database Readiness**:
    - `Fundora-Staging` (`wdaergsaridjapfqxrdh`) holds all `20` tables, `4` active demo charities (`Acres of Green`, `Apex Water Initiative`, `Empower Global Edu`, `BioGen Health Corps`), `6` subscription plans, and hardened PostgreSQL RLS + Impact Score RPCs.
@@ -56,8 +56,8 @@ Run each terminal from the repository root (`c:\Users\himan\OneDrive\Desktop\Fun
 .\.venv\Scripts\python.exe -m uvicorn ml.api.main:app --host 127.0.0.1 --port 8000
 ```
 **Expected Output:**
-- Logs `Loaded Platt scaling calibrator` and `Successfully initialized ViabilityPredictor (RandomForestClassifier) with 56 features.`
-- `Invoke-RestMethod http://127.0.0.1:8000/health` returns `{"status": "ok"}`.
+- Logs `Initialized ViabilityPredictor bundle='xgboost_mdcc_48h_v1' (XGBClassifier), features=56`.
+- `Invoke-RestMethod http://127.0.0.1:8000/health` returns `{"status": "ok"}`, and `/status` reports `active_bundle: "xgboost_mdcc_48h_v1"`.
 
 ### Terminal 2 — Next.js Full-Stack Server (`http://localhost:3000`)
 ```powershell
@@ -119,17 +119,19 @@ WHERE email = 'your-test-admin@example.com';
 5. **Privacy-Safe Leaderboards (`/dashboard/scores`)**:
    - Toggle Monthly & All-Time tabs, show competition tie-ranking (`1, 1, 3`), pagination, and zero exposed emails/payments.
 
-### Objective 3 — Explainable Early Viability Benchmark (Research-Gated)
-1. **Public Research Gating Proof**:
-   - Open `/dashboard/charity` as a public user/donor and query `/api/charities/<id>/viability` -> shows `"research_restricted"` with zero ML scores or SHAP weights.
-2. **Admin ML Assessment & SHAP Explanations**:
-   - As Admin, open `/admin/dashboard`, `/admin/assessments`, or `/admin/assessments/[id]`.
-   - Point out the prominent label **`External Crowdfunding Viability Benchmark (GoFundMe Reference)`**, Research Disclaimer, Calibrated Viability Score (`0–100`), Risk Tier (`HIGH` / `MEDIUM` / `LOW`), Top SHAP Supporting & Risk Factors, and `attribution_audit` (showing grounded `₹0` or verified net non-sandbox revenue without synthetic fabrication).
-3. **API Key Protection & FastAPI Service**:
-   - Show `GET http://127.0.0.1:8000/status` (`56` features, Platt Scaling calibrator, `Random Forest Champion`).
-   - Show `/predict/viability` rejecting unauthenticated requests (`401` without `X-ML-API-Key`) while Next.js server-side `/api/ml/viability` connects cleanly for Admins (`200`) and rejects Donors (`403`).
-4. **Automated Browser Verification Suite**:
-   - Can optionally re-run `node scratch/playwright_e2e_verification.mjs` against a running local Next.js + FastAPI staging build (verified `11/11 PASS` in [FINAL_BROWSER_VERIFICATION_REPORT.md](file:///c:/Users/himan/OneDrive/Desktop/Fundora/FINAL_BROWSER_VERIFICATION_REPORT.md)).
+### Objective 3–6 — Finite-Goal Campaigns, XGBoost + Tree SHAP & Research Gating
+1. **Finite-Goal Campaign Lifecycle (`/admin/campaigns` & `/campaigns/[id]`)**:
+   - Sign in as Admin (`admin.staging@fundora-staging.test`) at `/admin-login` -> open `/admin/campaigns`.
+   - Create a time-bounded campaign linked to an active charity with explicit goal (`INR` or `USD`), `start_at`, and `deadline_at` (`>= 48h`), publish it, open `/dashboard/charity` or `/campaigns/<id>` as a Donor, and trigger Stripe Sandbox Checkout.
+   - Show partial/full refund handling automatically adjusting `get_campaign_funding_progress` and `charity_distributions`, and demonstrate closing a campaign to record empirical `outcome_status` (`funded` / `underfunded`).
+2. **Public Research Gating Proof**:
+   - Open `/dashboard/charity` as a public user/donor and query `/api/charities/<id>/viability` or `/api/campaigns/<id>/viability` -> shows `"research_restricted"` with zero ML scores or SHAP weights; hidden `is_research_fixture = true` campaigns remain invisible to donors.
+3. **Admin ML Assessment & SHAP Explanations**:
+   - As Admin, trigger/open an eligible `>= 48h` fixture assessment on `/admin/campaigns` -> open `/admin/assessments/[id]` or `/admin/assessments`.
+   - Point out **`External Crowdfunding Viability Benchmark (GoFundMe Reference)`**, `xgboost_mdcc_48h_v1`, Platt-calibrated underfunding probability, Viability Score (`0–100`), Risk Tier, Tree SHAP `raw_margin_log_odds` factors, explicit FX disclosure (`INR->USD @ 0.0118` when INR), and `4` uncollected social feature flags.
+4. **API Key Protection & Verification Commands**:
+   - Show `/predict/viability` rejecting unauthenticated requests (`401` without `X-ML-API-Key`) while Next.js `/api/ml/viability` authorizes Admins (`200`) and rejects Donors (`403`).
+   - Optionally re-run Objective 6 verification suites: `node scratch/test_objective6_local.mjs` (`6/6`), `node scratch/verify_objective6_staging_security.mjs` (`13/13`), `node scratch/verify_objective6_stripe_campaign_staging.mjs` (`10/10`), `node scratch/verify_objective6_ml_viability_staging.mjs` (`8/8`), and `node scratch/verify_objective6_playwright_e2e.mjs` (`6/6`).
 
 ---
 

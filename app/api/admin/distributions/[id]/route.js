@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin, handleAdminApiError } from "@/lib/admin-auth";
 import { getNetPaymentAmount, isVerifiedRealPayment } from "@/lib/payments";
+import { getRuntimeSecurityPolicy } from "@/lib/runtimeMode";
 
 export const dynamic = "force-dynamic";
 
@@ -86,16 +87,16 @@ export async function PATCH(request, context) {
         );
       }
 
-      const isLiveProduction =
-        process.env.VERCEL_ENV === "production" ||
-        String(process.env.STRIPE_SECRET_KEY || "").startsWith("sk_live_");
-      if (isLiveProduction && payment.stripe_livemode !== true) {
+      const policy = getRuntimeSecurityPolicy();
+      const disallowSandboxSettlement =
+        policy.mode === "real_production" || policy.mode === "hosted_sandbox";
+      if (disallowSandboxSettlement && payment.stripe_livemode !== true) {
         return NextResponse.json(
           {
             error:
               payment.stripe_livemode === false
-                ? "Stripe sandbox transactions cannot be settled as live production transfers."
-                : "Historical payment lacks verified live-mode classification and cannot be auto-settled in production.",
+                ? "Stripe sandbox transactions cannot be settled as actual charity transfers."
+                : "Historical payment lacks verified live-mode classification and cannot be settled.",
           },
           { status: 400 }
         );

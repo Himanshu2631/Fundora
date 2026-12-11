@@ -83,7 +83,7 @@ async function runMapperTests() {
   console.log("7. Donations elapsed times:", payload.donations.map(d => `${d.seconds_elapsed}s`));
 
   console.log("\n--- Testing ML Inference with Generated Payload ---");
-  process.env.ML_API_URL = "http://127.0.0.1:8000";
+  process.env.ML_API_URL = process.env.ML_API_URL || "http://127.0.0.1:8000";
   const result = await predictCampaignViability(payload);
   console.log("Prediction result status: Success");
   console.log("Viability Score:", result.viability_score);

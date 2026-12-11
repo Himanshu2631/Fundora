@@ -9,6 +9,20 @@ const nextConfig = {
   turbopack: {
     root: __dirname,
   },
+  outputFileTracingIncludes: {
+    "/api/admin/assessments/research-figure/[name]": [
+      "./ml/research_outputs/objective4/figures/*.png",
+      "./ml/research_outputs/objective5/figures/*.png",
+    ],
+  },
+  outputFileTracingExcludes: {
+    "*": [
+      "./ml/data/**",
+      "./ml/models/**",
+      "./ml/experiments/**",
+      "./ml/research_outputs/objective4/candidate_models/**",
+    ],
+  },
 };
 
 export default nextConfig;

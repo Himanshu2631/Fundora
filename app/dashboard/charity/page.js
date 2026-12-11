@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { useCharities } from "@/hooks/useCharities";
 import { useImpactScores } from "@/hooks/useImpactScores";
@@ -67,6 +68,7 @@ export default function CharityDashboard() {
   const { donate } = useSubscription();
   const { summary: impactSummary, refreshImpactScores } = useImpactScores();
   const [trackedShares, setTrackedShares] = useState([]);
+  const [activeCampaigns, setActiveCampaigns] = useState([]);
 
   charities = charities || [];
   allocations = allocations || [];
@@ -139,6 +141,12 @@ export default function CharityDashboard() {
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
         if (active && json?.data) setTrackedShares(json.data);
+      })
+      .catch(() => {});
+    fetch("/api/campaigns", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (active && Array.isArray(json?.data)) setActiveCampaigns(json.data);
       })
       .catch(() => {});
     return () => {
@@ -684,6 +692,87 @@ export default function CharityDashboard() {
           </Card>
         )}
       </div>
+
+      {/* ── Active Finite-Goal Fundraising Campaigns (Objective 6) ── */}
+      {activeCampaigns.length > 0 && (
+        <div className="space-y-4 pt-2">
+          <div>
+            <h3 className="font-heading text-lg font-bold text-foreground">
+              Active Fundraising Campaigns
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Time-bounded campaigns with finite targets linked to verified partner charities.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {activeCampaigns.map((camp) => {
+              const prog = camp.progress || {};
+              const isOpen =
+                camp.publication_status === "published" &&
+                (!camp.deadline_at || new Date() <= new Date(camp.deadline_at));
+              return (
+                <Card key={camp.id} className="p-5 border-border bg-card/60 flex flex-col justify-between space-y-4">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant="outline" className="text-[10px] border-emerald-500/20 text-emerald-400">
+                        {camp.category}
+                      </Badge>
+                      <span className="text-[10px] text-muted-foreground font-mono">
+                        Due {new Date(camp.deadline_at).toLocaleDateString("en-IN")}
+                      </span>
+                    </div>
+                    <h4 className="font-heading text-sm font-bold text-foreground line-clamp-1">
+                      {camp.title}
+                    </h4>
+                    <p className="text-xs text-muted-foreground line-clamp-2">
+                      {camp.description}
+                    </p>
+                    {camp.charities?.name && (
+                      <p className="text-[10.5px] text-emerald-400">
+                        Partner NGO: {camp.charities.name}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex justify-between text-xs font-mono">
+                      <span className="text-foreground font-bold">
+                        {prog.currency || camp.currency} {Number(prog.net_raised || 0).toLocaleString("en-IN")}
+                      </span>
+                      <span className="text-muted-foreground">
+                        of {prog.currency || camp.currency} {Number(camp.funding_goal).toLocaleString("en-IN")} ({prog.progress_percentage || 0}%)
+                      </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-muted overflow-hidden">
+                      <div
+                        className="h-full bg-emerald-500"
+                        style={{ width: `${Math.min(100, Number(prog.progress_percentage || 0))}%` }}
+                      />
+                    </div>
+                    <div className="flex gap-2 pt-1">
+                      <Link href={`/campaigns/${camp.id}`} className="flex-1">
+                        <Button variant="outline" size="xs" className="w-full text-xs">
+                          View Campaign
+                        </Button>
+                      </Link>
+                      {isOpen && (
+                        <Button
+                          size="xs"
+                          variant="accent"
+                          className="flex-1 text-xs"
+                          onClick={() => donate(500, camp.charity_id, camp.title, camp.id)}
+                        >
+                          Donate ₹500
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* ── Charity Discovery Section ── */}
       <div className="space-y-6 pt-4">

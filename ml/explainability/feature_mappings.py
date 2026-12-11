@@ -17,11 +17,11 @@ FEATURE_GROUPS = {
         "description_length", "description_word_count", "sentence_count",
         "avg_word_length", "readability_score", "sentiment_pos_ratio",
         "sentiment_neg_ratio", "sentiment_polarity_net",
-        "tfidf_help", "tfidf_support", "tfidf_family", "tfidf_medical",
-        "tfidf_fund", "tfidf_life", "tfidf_love", "tfidf_time",
-        "tfidf_home", "tfidf_care", "tfidf_community", "tfidf_funds",
-        "tfidf_expenses", "tfidf_treatment", "tfidf_hospital", "tfidf_surgery",
-        "tfidf_cancer", "tfidf_passed", "tfidf_memorial", "tfidf_emergency"
+        "tfidf_and", "tfidf_the", "tfidf_for", "tfidf_help",
+        "tfidf_this", "tfidf_you", "tfidf_with", "tfidf_was",
+        "tfidf_will", "tfidf_that", "tfidf_are", "tfidf_have",
+        "tfidf_family", "tfidf_all", "tfidf_has", "tfidf_can",
+        "tfidf_his", "tfidf_our", "tfidf_time", "tfidf_thank"
     ],
     "Early Behaviour": [
         "donations_first_24h_count", "donations_first_24h_amount",
