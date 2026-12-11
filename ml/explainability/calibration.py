@@ -8,9 +8,6 @@ Includes Platt Scaling and Isotonic Regression calibrators fitted on validation 
 import os
 import math
 import numpy as np
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 from typing import List, Dict, Any, Tuple, Optional, Union
 from sklearn.calibration import calibration_curve
 from sklearn.linear_model import LogisticRegression
@@ -170,6 +167,10 @@ def plot_calibration_curves(
     - Isotonic Regression
     - Perfect Calibration baseline
     """
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
     y_arr = np.array(y_test).astype(int)
 

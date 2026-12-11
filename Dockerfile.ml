@@ -5,6 +5,7 @@ FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app \
     PORT=8000 \
     HOST=0.0.0.0 \
     ACTIVE_MODEL_BUNDLE=xgboost_mdcc_48h_v1 \

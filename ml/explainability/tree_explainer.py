@@ -11,12 +11,7 @@ import json
 import os
 from typing import Any, Dict, List, Optional, Tuple, Union
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 import shap
 
 from .feature_mappings import FEATURE_GROUPS, get_feature_info
@@ -264,6 +259,11 @@ class SHAPTreeExplainer:
         1. shap_bar.png (Feature importance bar plot)
         2. shap_summary.png (SHAP beeswarm / distribution plot)
         """
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        import pandas as pd
+
         os.makedirs(output_dir, exist_ok=True)
         x_arr = np.asarray(X, dtype=np.float64)
         df_x = pd.DataFrame(x_arr, columns=self.feature_names)
