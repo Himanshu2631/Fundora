@@ -967,6 +967,19 @@ export async function getUserImpactSummary(
     supabase.from("payments").select("id, amount, refunded_amount, currency, status, payment_type, is_mock, verified_source, stripe_invoice_id, created_at").eq("user_id", userId).order("created_at", { ascending: false }),
   ]);
 
+  const firstErr =
+    scoresRes?.error ||
+    summaryRes?.error ||
+    profileRes?.error ||
+    volRes?.error ||
+    refRes?.error ||
+    shareRes?.error ||
+    subRes?.error ||
+    payRes?.error;
+  if (firstErr) {
+    throw firstErr;
+  }
+
   const ledger = scoresRes.data || [];
   let summary = summaryRes.data;
 
@@ -1084,9 +1097,10 @@ export async function getLeaderboardData(
   const safePageSize = Math.min(100, Math.max(1, Number(limit || pageSize) || 20));
   const safePage = Math.max(1, Number(page) || 1);
 
-  const { data: profiles } = await supabase
+  const { data: profiles, error: profError } = await supabase
     .from("profiles")
     .select("id, full_name, impact_score_all_time, account_status");
+  if (profError) throw profError;
 
   const activeProfiles = (profiles || []).filter((p) => (p.account_status || "active") === "active");
 
@@ -1099,10 +1113,11 @@ export async function getLeaderboardData(
       isCurrentUser: p.id === viewerUserId,
     }));
   } else {
-    const { data: summaries } = await supabase
+    const { data: summaries, error: sumError } = await supabase
       .from("impact_monthly_summaries")
       .select("user_id, total_points")
       .eq("period_month", periodMonth);
+    if (sumError) throw sumError;
 
     const summaryMap = new Map((summaries || []).map((s) => [s.user_id, Number(s.total_points) || 0]));
 

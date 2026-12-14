@@ -99,7 +99,15 @@ export async function DELETE(request, context) {
     }
 
     const { error } = await dbClient.from("charities").delete().eq("id", charityId);
-    if (error) throw error;
+    if (error) {
+      if (error.code === "23503") {
+        return NextResponse.json(
+          { error: "Cannot delete this charity because existing campaigns, donations, allocations, or volunteering records reference it." },
+          { status: 409 }
+        );
+      }
+      throw error;
+    }
 
     return NextResponse.json({ success: true });
   } catch (err) {

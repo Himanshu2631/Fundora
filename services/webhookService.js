@@ -852,6 +852,11 @@ export async function processStripeWebhookEvent(event, { supabase, stripe, email
             delete invPaymentObj.billing_period_end;
             const retryInv = await supabase.from("payments").insert(invPaymentObj).select().single();
             inserted = retryInv.data;
+            invInsErr = retryInv.error;
+          }
+          if (invInsErr?.code === "23505" && stripeInvoiceId) {
+            // Concurrent delivery of paired invoice events (e.g. invoice.paid + invoice.payment_succeeded)
+            break;
           }
           paymentRecord = inserted;
         }
