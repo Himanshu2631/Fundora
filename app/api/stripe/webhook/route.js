@@ -12,7 +12,7 @@ export async function POST(req) {
   }
 
   const sig = req.headers.get("stripe-signature");
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+  const webhookSecret = (process.env.STRIPE_WEBHOOK_SECRET || "").trim();
 
   if (!sig || !webhookSecret) {
     return NextResponse.json({ error: "Missing Stripe signature or webhook secret" }, { status: 400 });

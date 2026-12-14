@@ -10,6 +10,10 @@ const nextConfig = {
     root: __dirname,
   },
   outputFileTracingIncludes: {
+    "/admin/assessments": [
+      "./ml/research_outputs/objective4/*.json",
+      "./ml/research_outputs/objective5/*.json",
+    ],
     "/api/admin/assessments/research-figure/[name]": [
       "./ml/research_outputs/objective4/figures/*.png",
       "./ml/research_outputs/objective5/figures/*.png",

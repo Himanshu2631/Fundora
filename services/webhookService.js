@@ -738,6 +738,7 @@ export async function processStripeWebhookEvent(event, { supabase, stripe, email
         break;
       }
 
+      case "invoice.paid":
       case "invoice.payment_succeeded": {
         const invoice = event.data.object;
         const stripeCustomerId = invoice.customer;
