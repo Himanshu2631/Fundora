@@ -1,0 +1,4 @@
+# Ensure cross-platform byte-identical line endings for SHA-256 verified ML bundles
+ml/models/artifacts/**/*.json text eol=lf
+*.joblib binary
+*.ubj binary

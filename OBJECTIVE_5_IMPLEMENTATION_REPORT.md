@@ -26,9 +26,9 @@
 
 | Bundle ID | Location | Role | Key Files & Verified SHA-256 Digests |
 | :--- | :--- | :--- | :--- |
-| **`xgboost_mdcc_48h_v1`** | [`ml/models/artifacts/bundles/xgboost_mdcc_48h_v1/`](ml/models/artifacts/bundles/xgboost_mdcc_48h_v1/manifest.json) | **Active Default Champion** | `model.ubj` (`2ad4aad583d8...`), `model.joblib` (`1e9ee6419fb6...`), `calibrator.joblib` (`60122a9340cd...`), `preprocessing_config.json` (`bbacb7ac0f46...`) |
+| **`xgboost_mdcc_48h_v1`** | [`ml/models/artifacts/bundles/xgboost_mdcc_48h_v1/`](ml/models/artifacts/bundles/xgboost_mdcc_48h_v1/manifest.json) | **Active Default Champion** | `model.ubj` (`2ad4aad583d8...`), `model.joblib` (`1e9ee6419fb6...`), `calibrator.joblib` (`60122a9340cd...`), `preprocessing_config.json` (`fef9635c303b...`) |
 | **`random_forest_mdcc_48h_v1`** | [`ml/models/artifacts/bundles/random_forest_mdcc_48h_v1/`](ml/models/artifacts/bundles/random_forest_mdcc_48h_v1/manifest.json) | **Immutable Rollback Bundle** | Manifest pointing strictly to untouched legacy `../../` RF `.joblib` artifacts (`is_rollback_bundle: true`) |
-| **`xgboost_compact_25_v1`** | [`ml/models/artifacts/bundles/xgboost_compact_25_v1/`](ml/models/artifacts/bundles/xgboost_compact_25_v1/manifest.json) | **Inactive Research Alternative** (`25` Metadata + Early features) | `model.ubj` (`fcf06aa195da...`), `calibrator.joblib` (`06cabc2cd170...`), `preprocessing_config.json` (`48b92b9939eb...`), `active_in_serving: false` |
+| **`xgboost_compact_25_v1`** | [`ml/models/artifacts/bundles/xgboost_compact_25_v1/`](ml/models/artifacts/bundles/xgboost_compact_25_v1/manifest.json) | **Inactive Research Alternative** (`25` Metadata + Early features) | `model.ubj` (`fcf06aa195da...`), `calibrator.joblib` (`06cabc2cd170...`), `preprocessing_config.json` (`cfae3172c5e1...`), `active_in_serving: false` |
 
 Each bundle verifies all SHA-256 digests fail-closed at FastAPI startup ([`ViabilityPredictor.load_artifacts`](ml/api/predictor.py)), binds its own train-split TF-IDF vocabulary & IDF weights (`tfidf_fitted_on: "train_split_10401_only"`), and validates runtime feature order against `preprocessing_config.json`.
 

@@ -102,6 +102,6 @@
   "artifact_hashes_sha256": {
     "model.ubj": "fcf06aa195da5922f0d4b9063119776132930a20de5762efb6bf35b5b08c528f",
     "calibrator.joblib": "06cabc2cd1707a2111974f980e7e23ca5ea78d71c036c0d903981a0bbbfb9c6e",
-    "preprocessing_config.json": "48b92b9939ebea171d48e16547dc1933d0f899f3d61ebcd277964adf40f7f303"
+    "preprocessing_config.json": "cfae3172c5e1e87e8c329f740952cf12a01552e10b73785eceb54dc413989358"
   }
 }

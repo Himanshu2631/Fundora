@@ -20,6 +20,6 @@
     "../../random_forest_champion.joblib": "3f20d79e038bc77d35730abee608176d4071b51fb352c4d339c8ef3e82b3dc16",
     "../../platt_calibrator.joblib": "0bb1e5c2ac1d4106324d9a126833a605372c7e3e25db4f99b969b544f61bdf3a",
     "../../champion_metadata.joblib": "78db27ea6b77d29f415135cfd61f3bc3cc3bf792ab3cb91010c842f77c713826",
-    "preprocessing_config.json": "09913cc6e3cecbbee27a6805787221b6e566ebfe912dc25ab1c6a46b08e755bd"
+    "preprocessing_config.json": "92b57aa8a22fcf501973614bcefac01d49c99c740e1a7d1e2e105371308e9d18"
   }
 }

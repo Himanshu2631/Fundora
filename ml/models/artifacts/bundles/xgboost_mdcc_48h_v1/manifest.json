@@ -71,7 +71,7 @@
     "model.ubj": "2ad4aad583d8d4270bbf550b5de671b7431e27ca440786cd772d2aea61b6b1f1",
     "model.joblib": "1e9ee6419fb6cb761fd01353d6fb95313349ea71d8a26c7971803687694cc9dc",
     "calibrator.joblib": "60122a9340cd389fd9ea6cb881a34574e3d3925f336a771fc36e4afd3bbf16b5",
-    "preprocessing_config.json": "bbacb7ac0f4614171a75a4bb36e9dfe1792be28c629e4883a2ab88975c737ed2"
+    "preprocessing_config.json": "fef9635c303b0ade79f5e9efc8cbf17be90101be49be08e1183f55bf09cf742f"
   },
   "validation_metrics_calibrated": {
     "positive_class": "1 (Underfunded: raised < goal)",
