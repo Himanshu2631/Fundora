@@ -246,3 +246,11 @@ All Node suites ran hermetically with `NODE_ENV=test` and `EMAIL_MOCK_MODE=true`
 2. **Donor Lifecycle (Objective 1)**: Register via `/signup`, complete Stripe Test Checkout, configure charity percentage splits on `/dashboard/charity`, inspect `/dashboard/billing` (showing `Pending Settlement` separation), and demonstrate admin manual settlement (`PATCH /api/admin/distributions/[id]`).
 3. **Impact Score & Leaderboards (Objective 2)**: Show `/dashboard/scores` dynamic monthly caps (`Asia/Kolkata`), trigger verified one-time donation/recurring payment + partial refund reversal, submit volunteering → approve/revoke in `/admin/participation`, claim referral code → qualify via payment, generate `/causes/[id]?share=` link and verify click in incognito, and show tie-ranked paginated leaderboards.
 4. **Early Viability AI & Research Gating (Objective 3)**: Show public `/dashboard/charity` hides experimental ML scores; log in as Admin on `/admin/dashboard` & `/admin/assessments/[id]` to inspect the GoFundMe reference benchmark banner, Platt-calibrated score (`0–100`), Tree SHAP risk/supporting factors, `attribution_audit`, and live FastAPI `/status` & `/docs`.
+
+---
+
+## 21. Hosted Cloud Deployment & Final Sign-Off Update
+
+Objectives 1–6 are now deployed and verified end-to-end on cloud infrastructure (independent of localhost) on branch `release/academic-demo` (`https://fundoraa.vercel.app` + `https://fundora-ml-api.onrender.com` + `Fundora-Staging` `wdaergsaridjapfqxrdh` with `23/23` synchronized migrations and Stripe Sandbox webhook `we_1UmYb9EP92smXCwYBX4G2AUd`). Refer to:
+- [FINAL_PROJECT_COMPLETION_REPORT.md](file:///c:/Users/himan/OneDrive/Desktop/Fundora/FINAL_PROJECT_COMPLETION_REPORT.md)
+- [FINAL_HOSTED_VERIFICATION_REPORT.md](file:///c:/Users/himan/OneDrive/Desktop/Fundora/FINAL_HOSTED_VERIFICATION_REPORT.md)

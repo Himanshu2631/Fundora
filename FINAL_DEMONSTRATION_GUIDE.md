@@ -164,8 +164,18 @@ If internet, Stripe Checkout, or hosted services are unavailable during the demo
 
 ## 8. Known Research & Platform Limitations
 
-1. **GoFundMe Domain Mismatch**: The Random Forest champion model (`ROC-AUC 0.9106`, `PR-AUC 0.9644` on `2,230` MDCC test campaigns) estimates early 48h underfunding probability on US/crowdfunding campaigns and is **not** calibrated or validated for Fundora subscription retention, charity legitimacy, or fraud detection.
+1. **GoFundMe Domain Mismatch**: The active calibrated XGBoost champion model (`xgboost_mdcc_48h_v1`, `ROC-AUC = 0.9274`, `AP = 0.9717`, `Brier = 0.0797`, `ECE = 0.0216` on `2,230` MDCC test campaigns; rollback `random_forest_mdcc_48h_v1`) estimates early 48h underfunding probability on US/crowdfunding campaigns and is **not** calibrated or validated for Fundora subscription retention, charity legitimacy, or fraud detection.
 2. **Scoring Policy Caps Under Current Rules**: Under the preserved `30 / 25 / 20 / 15 / 10` policy, a single monthly subscriber earns `5/25` recurring points per cycle, and only `4` seed charities exist vs a `10`-point sharing cap.
 3. **Sharing Verification Boundary**: Tracked share URLs (`/causes/[id]?share=`) verify unique external link engagement (anti-self-click, `60s` cooldown, 1 point/campaign/month), not third-party social network post publication.
 4. **Settlement Mode Separation**: Charity distribution tracking records `pending_settlement` and `manual_admin_record` UTR references with net fund caps; automated bank payouts (Stripe Connect / NEFT) are out of scope.
-5. **Infrastructure Cutover**: Verified database migrations (`20261207000000`–`20261210000000`) are applied on **Fundora-Staging** (`wdaergsaridjapfqxrdh`) only; FastAPI cloud deployment (`Render`/`Railway`/`Cloud Run`) and production DB cutover require explicit approval.
+5. **Infrastructure Isolation**: Verified database migrations (`20260620000000`–`20261211000000`, `23/23`) are applied exclusively on **Fundora-Staging** (`wdaergsaridjapfqxrdh`).
+
+---
+
+## 9. Live Hosted Academic Demonstration (Zero Localhost Required)
+
+For live evaluation directly over HTTPS:
+- **Website (Vercel):** `https://fundoraa.vercel.app` (`FUNDORA_RUNTIME_MODE=hosted_sandbox`, Stripe Sandbox webhook `we_1UmYb9EP92smXCwYBX4G2AUd`, `EMAIL_MOCK_MODE=true`)
+- **ML API (Render Docker):** `https://fundora-ml-api.onrender.com` (`GET /health`, `GET /status` -> `xgboost_mdcc_48h_v1`)
+- **Render Free-Tier Cold Start Note:** After 15 minutes of inactivity, Render spins down cleanly; allow `~25–45s` on the first request (`https://fundora-ml-api.onrender.com/health` or `/admin/assessments` assessment trigger) before `FastAPI: Ready` updates on SSR reload.
+- **Seeded Staging Data (`Fundora-Staging`):** `6` active charities, `3` visible demo campaigns (`Solar Micro-Filtration Stations — Early Window Demo`, `Rural Digital Literacy Labs — Active Demo`, `Primary Cold-Chain Vaccine Carrier Drive — Completed Demo`), and `3` private draft research fixtures visible exclusively inside `/admin/*`. See [FINAL_HOSTED_VERIFICATION_REPORT.md](file:///c:/Users/himan/OneDrive/Desktop/Fundora/FINAL_HOSTED_VERIFICATION_REPORT.md).
