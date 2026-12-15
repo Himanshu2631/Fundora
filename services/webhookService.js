@@ -1141,13 +1141,13 @@ export async function processStripeWebhookEvent(event, { supabase, stripe, email
                 .from("charity_distributions")
                 .update({ distribution_status: "cancelled", notes: refundNote })
                 .eq("payment_id", existingPayment.id)
-                .in("distribution_status", ["planned", "pending_settlement"]);
+                .in("distribution_status", ["planned", "pending_settlement", "simulated"]);
             } else {
               const { data: openDists } = await supabase
                 .from("charity_distributions")
                 .select("*")
                 .eq("payment_id", existingPayment.id)
-                .in("distribution_status", ["planned", "pending_settlement"]);
+                .in("distribution_status", ["planned", "pending_settlement", "simulated"]);
               if (Array.isArray(openDists)) {
                 for (const dist of openDists) {
                   const adjusted = Math.round(((netRemaining * Number(dist.allocated_percentage || 0)) / 100) * 100) / 100;

@@ -87,7 +87,11 @@ export default function BillingPage() {
     .reduce((sum, d) => sum + parseFloat(d.amount || 0), 0);
 
   const completedDistributionTotal = distributions
-    .filter(d => d.distribution_status === "completed")
+    .filter(d => d.distribution_status === "completed" && !d.is_simulated && d.settlement_mode !== "sandbox_simulation")
+    .reduce((sum, d) => sum + parseFloat(d.amount || 0), 0);
+
+  const simulatedDistributionTotal = distributions
+    .filter(d => d.distribution_status === "simulated" || d.is_simulated === true || d.settlement_mode === "sandbox_simulation")
     .reduce((sum, d) => sum + parseFloat(d.amount || 0), 0);
 
   const plannedAllocTotal = allocations.reduce((sum, a) => sum + Number(a.contribution_percentage || 0), 0);
@@ -220,6 +224,7 @@ export default function BillingPage() {
                 <TrendingUp className="w-3.5 h-3.5" />
                 <span>
                   Completed transfers: ₹{completedDistributionTotal.toLocaleString("en-IN")} · Pending: ₹{pendingSettlementTotal.toLocaleString("en-IN")}
+                  {simulatedDistributionTotal > 0 ? ` · Simulated (Sandbox): ₹${simulatedDistributionTotal.toLocaleString("en-IN")}` : ""}
                 </span>
               </div>
             </Card>
@@ -248,7 +253,12 @@ export default function BillingPage() {
               <div className="p-3 rounded-xl bg-secondary/10 border border-border/30">
                 <span className="text-[9px] uppercase tracking-widest font-bold text-muted-foreground block">4. Completed Distribution</span>
                 <span className="text-sm font-extrabold text-emerald-400 mt-1 block">₹{completedDistributionTotal.toLocaleString("en-IN")}</span>
-                <span className="text-[10px] text-muted-foreground">Settled with reference</span>
+                <span className="text-[10px] text-muted-foreground">Real settled transfers</span>
+                {simulatedDistributionTotal > 0 && (
+                  <span className="text-[10px] text-sky-300 block mt-1">
+                    Simulated (Sandbox, no transfer): ₹{simulatedDistributionTotal.toLocaleString("en-IN")}
+                  </span>
+                )}
               </div>
             </div>
           </Card>

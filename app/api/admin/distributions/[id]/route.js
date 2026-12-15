@@ -29,13 +29,24 @@ export async function PATCH(request, context) {
 
     const { data: existingDist, error: fetchDistError } = await supabase
       .from("charity_distributions")
-      .select("id, payment_id, amount, distribution_status")
+      .select("id, payment_id, amount, distribution_status, is_simulated, settlement_mode")
       .eq("id", distId)
       .maybeSingle();
 
     if (fetchDistError) throw fetchDistError;
     if (!existingDist) {
       return NextResponse.json({ error: "Distribution record not found." }, { status: 404 });
+    }
+
+    if (
+      existingDist.distribution_status === "simulated" ||
+      existingDist.is_simulated === true ||
+      existingDist.settlement_mode === "sandbox_simulation"
+    ) {
+      return NextResponse.json(
+        { error: "Simulated sandbox distributions cannot be converted into real completed settlements." },
+        { status: 409 }
+      );
     }
 
     if (existingDist.distribution_status === "completed") {
@@ -127,6 +138,7 @@ export async function PATCH(request, context) {
       updates.settled_at = new Date().toISOString();
       updates.settlement_mode = "manual_admin_record";
       updates.settled_by = user.id;
+      updates.is_simulated = false;
     }
 
     const { data, error } = await supabase

@@ -7,12 +7,13 @@ import {
   isSandboxStripePayment,
   isVerifiedLiveFinancialContribution,
 } from "@/lib/payments";
+import { classifyDistributionCategory } from "@/services/distributionService";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request) {
   try {
-    const { supabase } = await requireAdmin(request);
+    const { supabase } = await requireAdmin(request, request?.supabaseClient || null);
 
     const [
       profilesRes,
@@ -31,7 +32,7 @@ export async function GET(request) {
       supabase.from("charities").select("id, name, category, status, featured, raised, created_at"),
       supabase.from("payments").select("id, user_id, amount, refunded_amount, status, payment_type, is_mock, stripe_livemode, verified_source, stripe_invoice_id, created_at"),
       supabase.from("user_charity_selections").select("id, user_id, charity_id, contribution_percentage"),
-      supabase.from("charity_distributions").select("id, amount, distribution_status"),
+      supabase.from("charity_distributions").select("id, payment_id, amount, distribution_status, is_simulated, settlement_mode"),
       supabase.from("scores").select("id, user_id, score"),
       supabase.from("campaign_viability_assessments").select("id, viability_score, risk_level, created_at"),
       supabase.from("draw_participation").select("id, status"),
@@ -66,13 +67,29 @@ export async function GET(request) {
     const sandboxPaymentsCount = payments.filter((p) => !isMockPaymentRecord(p) && isSandboxStripePayment(p)).length;
     const mockPaymentsCount = payments.filter((p) => isMockPaymentRecord(p)).length;
 
-    const pendingSettlementInr = distributions
-      .filter((d) => d.distribution_status === "pending_settlement" || d.distribution_status === "planned")
+    const paymentsById = new Map(payments.map((p) => [p.id, p]));
+    const classifiedDistributions = distributions.map((d) => ({
+      ...d,
+      category: classifyDistributionCategory(d, d.payment_id ? paymentsById.get(d.payment_id) || null : null),
+    }));
+
+    const pendingRealSettlementInr = classifiedDistributions
+      .filter((d) => d.category === "pending_real_settlement")
       .reduce((sum, d) => sum + (parseFloat(d.amount) || 0), 0);
 
-    const completedDistributionsInr = distributions
-      .filter((d) => d.distribution_status === "completed")
+    const pendingSandboxSettlementInr = classifiedDistributions
+      .filter((d) => d.category === "pending_sandbox_settlement")
       .reduce((sum, d) => sum + (parseFloat(d.amount) || 0), 0);
+
+    const completedDistributionsInr = classifiedDistributions
+      .filter((d) => d.category === "completed_real_distribution")
+      .reduce((sum, d) => sum + (parseFloat(d.amount) || 0), 0);
+
+    const simulatedSandboxDistributionsInr = classifiedDistributions
+      .filter((d) => d.category === "simulated_sandbox_distribution")
+      .reduce((sum, d) => sum + (parseFloat(d.amount) || 0), 0);
+
+    const pendingSettlementInr = pendingRealSettlementInr;
 
     const totalImpactPoints = scores.reduce((sum, s) => sum + (parseInt(s.score, 10) || 0), 0);
 
@@ -99,7 +116,10 @@ export async function GET(request) {
         pendingCharities: charities.filter((c) => c.status === "Pending Vetting").length,
         totalAllocations: allocations.length,
         pendingSettlementInr,
+        pendingRealSettlementInr,
+        pendingSandboxSettlementInr,
         completedDistributionsInr,
+        simulatedSandboxDistributionsInr,
         totalImpactPoints,
         scoreEventsCount: scores.length,
         drawParticipationCount: drawParticipation.length,

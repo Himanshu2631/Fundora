@@ -87,6 +87,8 @@ export default function AdminReportsPage() {
       charityTotal,
       pendingSettlementInr: stats?.pendingSettlementInr || 0,
       completedDistributionsInr: stats?.completedDistributionsInr || 0,
+      pendingSandboxSettlementInr: stats?.pendingSandboxSettlementInr || 0,
+      simulatedSandboxDistributionsInr: stats?.simulatedSandboxDistributionsInr || 0,
       totalImpactPoints,
       avgScore,
       verifiedCertificates,
@@ -229,7 +231,10 @@ export default function AdminReportsPage() {
                 ₹{metrics.charityTotal.toLocaleString("en-IN")}
               </p>
               <p className="text-[10px] text-[#8A9690] mt-1">
-                Settled: ₹{metrics.completedDistributionsInr.toLocaleString("en-IN")} · Pending: ₹{metrics.pendingSettlementInr.toLocaleString("en-IN")}
+                Settled (Real): ₹{metrics.completedDistributionsInr.toLocaleString("en-IN")} · Pending Real: ₹{metrics.pendingSettlementInr.toLocaleString("en-IN")}
+                {(metrics.pendingSandboxSettlementInr > 0 || metrics.simulatedSandboxDistributionsInr > 0)
+                  ? ` · Sandbox Pending/Simulated: ₹${metrics.pendingSandboxSettlementInr.toLocaleString("en-IN")} / ₹${metrics.simulatedSandboxDistributionsInr.toLocaleString("en-IN")}`
+                  : ""}
               </p>
             </Card>
             <Card className="p-5 bg-[#0A1C16] border-[#162520]">

@@ -524,8 +524,29 @@ export default function CharityDashboard() {
                         <span className="text-foreground truncate max-w-[160px]">{d.charity_name}</span>
                         <div className="flex items-center gap-2 shrink-0">
                           <span className="font-mono font-bold text-accent">₹{Number(d.amount || 0).toLocaleString("en-IN")}</span>
-                          <Badge variant={d.distribution_status === "completed" ? "success" : d.distribution_status === "cancelled" ? "destructive" : "warning"} className="text-[8px] py-0 px-1.5">
-                            {d.distribution_status === "completed" ? "Settled" : d.distribution_status === "cancelled" ? "Cancelled" : "Pending Settlement"}
+                          <Badge
+                            variant={
+                              d.distribution_status === "completed" && !d.is_simulated
+                                ? "success"
+                                : d.distribution_status === "cancelled"
+                                  ? "destructive"
+                                  : d.distribution_status === "simulated" || d.is_simulated
+                                    ? "outline"
+                                    : "warning"
+                            }
+                            className={`text-[8px] py-0 px-1.5 ${
+                              d.distribution_status === "simulated" || d.is_simulated
+                                ? "border-sky-500/40 text-sky-300 bg-sky-500/10"
+                                : ""
+                            }`}
+                          >
+                            {d.distribution_status === "completed" && !d.is_simulated
+                              ? "Settled"
+                              : d.distribution_status === "simulated" || d.is_simulated
+                                ? "Simulated (Sandbox)"
+                                : d.distribution_status === "cancelled"
+                                  ? "Cancelled"
+                                  : "Pending Settlement"}
                           </Badge>
                         </div>
                       </div>

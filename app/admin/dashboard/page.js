@@ -237,7 +237,10 @@ export default function AdminDashboard() {
               icon: Heart,
               color: "text-purple-400",
               bg: "bg-purple-500/10",
-              sub: `${metrics.totalCharities} partner charities`,
+              sub:
+                (stats.simulatedSandboxDistributionsInr || 0) > 0
+                  ? `${metrics.totalCharities} charities · Sandbox simulated: ₹${Number(stats.simulatedSandboxDistributionsInr).toLocaleString("en-IN")} excluded`
+                  : `${metrics.totalCharities} partner charities`,
             },
             {
               label: "Viability Intelligence",
