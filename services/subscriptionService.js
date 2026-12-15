@@ -41,11 +41,13 @@ export async function createSubscription(userId, planType, supabaseClient) {
   const renewalDate = new Date();
   renewalDate.setMonth(renewalDate.getMonth() + 1);
 
-  // Check if a subscription row already exists (e.g., re-activation of cancelled plan)
+  // Check if a subscription row already exists (use latest row if duplicates exist)
   const { data: existing } = await supabase
     .from("subscriptions")
     .select("*")
     .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(1)
     .maybeSingle();
 
   if (existing) {
@@ -57,7 +59,7 @@ export async function createSubscription(userId, planType, supabaseClient) {
         status: "active",
         renewal_date: renewalDate.toISOString(),
       })
-      .eq("user_id", userId)
+      .eq("id", existing.id)
       .select()
       .single();
 
@@ -255,12 +257,26 @@ export async function syncStripeSubscriptionToDatabase(userId, stripeSubId, pric
   console.log(`- Database Status: ${dbStatus}`);
   console.log(`- Renewal Date: ${renewalDate}`);
 
-  // Check for existing subscription row
-  const { data: existing } = await supabase
+  // Check for existing subscription rows (handles concurrent Stripe webhooks & cleans duplicates)
+  const { data: existingRows } = await supabase
     .from("subscriptions")
     .select("*")
     .eq("user_id", userId)
-    .maybeSingle();
+    .order("created_at", { ascending: false });
+
+  const existingList = Array.isArray(existingRows) ? existingRows : [];
+  const existing =
+    existingList.find((r) => r.stripe_subscription_id === stripeSubId) || existingList[0] || null;
+
+  // Out-of-order protection: never let an initial "incomplete" event overwrite an already active subscription
+  if (
+    existing &&
+    existing.stripe_subscription_id === stripeSubId &&
+    dbStatus === "incomplete" &&
+    (existing.status === "active" || existing.status === "trialing")
+  ) {
+    dbStatus = existing.status;
+  }
 
   const subPayload = {
     user_id: userId,
@@ -290,17 +306,27 @@ export async function syncStripeSubscriptionToDatabase(userId, stripeSubId, pric
       subPayload.customer_id = existing.customer_id;
     }
 
-    const { data, error } = await supabase
-      .from("subscriptions")
-      .update(subPayload)
-      .eq("user_id", userId)
-      .select()
-      .single();
+    const updateQuery = existing.id
+      ? supabase.from("subscriptions").update(subPayload).eq("id", existing.id)
+      : supabase.from("subscriptions").update(subPayload).eq("user_id", userId);
+
+    const { data, error } = await updateQuery.select().single();
 
     if (error) {
       console.error("Error in syncStripeSubscriptionToDatabase (update):", error);
       throw error;
     }
+
+    // Remove any extra duplicate subscription rows created by earlier webhook races
+    const redundantIds = existingList.filter((r) => r.id && r.id !== existing.id).map((r) => r.id);
+    if (redundantIds.length > 0 && typeof supabase.from("subscriptions").delete === "function") {
+      try {
+        await supabase.from("subscriptions").delete().in("id", redundantIds);
+      } catch {
+        // Non-blocking cleanup
+      }
+    }
+
     return data;
   } else {
     const { data, error } = await supabase
@@ -313,6 +339,28 @@ export async function syncStripeSubscriptionToDatabase(userId, stripeSubId, pric
       console.error("Error in syncStripeSubscriptionToDatabase (insert):", error);
       throw error;
     }
+
+    // Reconcile if concurrent Stripe webhooks inserted a sibling row milliseconds apart
+    try {
+      const { data: postInsertRows } = await supabase
+        .from("subscriptions")
+        .select("*")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false });
+      if (Array.isArray(postInsertRows) && postInsertRows.length > 1) {
+        const rank = (s) => (s.status === "active" ? 4 : s.status === "trialing" ? 3 : s.status === "canceled" ? 2 : 1);
+        const sorted = [...postInsertRows].sort((a, b) => rank(b) - rank(a));
+        const keeper = sorted[0];
+        const staleIds = sorted.slice(1).map((r) => r.id).filter(Boolean);
+        if (staleIds.length > 0 && typeof supabase.from("subscriptions").delete === "function") {
+          await supabase.from("subscriptions").delete().in("id", staleIds);
+        }
+        return keeper;
+      }
+    } catch {
+      // Non-blocking race reconciliation
+    }
+
     return data;
   }
 }

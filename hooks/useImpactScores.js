@@ -39,6 +39,8 @@ export function useImpactScores() {
         setSummary(json.data || null);
         setScores(json.data?.ledger || []);
       } else {
+        const errPayload = await res.json().catch(() => ({}));
+        setError(errPayload.error || `Unable to load Impact Score summary (HTTP ${res.status})`);
         const data = await getUserImpactScores(user.id);
         setScores(data || []);
       }

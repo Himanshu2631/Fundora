@@ -963,7 +963,13 @@ export async function getUserImpactSummary(
     supabase.from("volunteer_submissions").select("*").eq("user_id", userId).order("created_at", { ascending: false }),
     supabase.from("referrals").select("id, status, referral_code, qualified_at, rewarded_at, rejection_reason, created_at").eq("referrer_id", userId).order("created_at", { ascending: false }),
     supabase.from("campaign_shares").select("id, charity_id, channel, status, period_month, click_count, verified_at, created_at").eq("user_id", userId).order("created_at", { ascending: false }),
-    supabase.from("subscriptions").select("plan_type, status, renewal_date").eq("user_id", userId).maybeSingle(),
+    supabase
+      .from("subscriptions")
+      .select("plan_type, status, renewal_date, created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
     supabase.from("payments").select("id, amount, refunded_amount, currency, status, payment_type, is_mock, verified_source, stripe_invoice_id, created_at").eq("user_id", userId).order("created_at", { ascending: false }),
   ]);
 

@@ -634,6 +634,8 @@ export async function processStripeWebhookEvent(event, { supabase, stripe, email
           .from("subscriptions")
           .select("*")
           .eq("user_id", userId)
+          .order("created_at", { ascending: false })
+          .limit(1)
           .maybeSingle();
 
         await syncStripeSubscriptionToDatabase(
@@ -675,6 +677,8 @@ export async function processStripeWebhookEvent(event, { supabase, stripe, email
           .from("subscriptions")
           .select("user_id")
           .eq("stripe_subscription_id", sub.id)
+          .order("created_at", { ascending: false })
+          .limit(1)
           .maybeSingle();
 
         if (dbSub) {
@@ -855,8 +859,42 @@ export async function processStripeWebhookEvent(event, { supabase, stripe, email
             invInsErr = retryInv.error;
           }
           if (invInsErr?.code === "23505" && stripeInvoiceId) {
-            // Concurrent delivery of paired invoice events (e.g. invoice.paid + invoice.payment_succeeded)
-            break;
+            // Re-read the existing invoice row: if invoice.finalized won the race and inserted "pending",
+            // upgrade it to "succeeded" and continue awarding Impact Score; if already succeeded/refunded, stop.
+            const { data: racedPayment } = await supabase
+              .from("payments")
+              .select("*")
+              .eq("stripe_invoice_id", stripeInvoiceId)
+              .maybeSingle();
+
+            if (
+              !racedPayment ||
+              racedPayment.status === "succeeded" ||
+              racedPayment.status === "partially_refunded" ||
+              racedPayment.status === "refunded"
+            ) {
+              break;
+            }
+
+            const { data: upgraded } = await supabase
+              .from("payments")
+              .update({
+                amount,
+                status: "succeeded",
+                stripe_payment_intent_id: paymentIntentId || racedPayment.stripe_payment_intent_id || null,
+                stripe_subscription_id: stripeSubscriptionId || racedPayment.stripe_subscription_id || null,
+                stripe_price_id: priceId || racedPayment.stripe_price_id || null,
+                invoice_pdf_url: invoice.invoice_pdf || racedPayment.invoice_pdf_url || null,
+                hosted_invoice_url: invoice.hosted_invoice_url || racedPayment.hosted_invoice_url || null,
+                description: "Verified Subscription Payment",
+                is_mock: false,
+                stripe_livemode: Boolean(event.livemode),
+                verified_source: "stripe_webhook",
+              })
+              .eq("id", racedPayment.id)
+              .select()
+              .single();
+            inserted = upgraded;
           }
           paymentRecord = inserted;
         }

@@ -327,11 +327,13 @@ export default function CharityDashboard() {
     startTransition(async () => {
       try {
         await allocate(selectedCharity.id, allocationPercent);
-        setModalSuccess(`Successfully allocated ${allocationPercent}% of subscription to ${selectedCharity.name}!`);
+        setModalSuccess(
+          `Saved ${allocationPercent}% planned allocation for ${selectedCharity.name} (0 Impact Score points — preferences do not transfer funds or award points).`
+        );
         setFeedback({
           type: "success",
-          title: "Allocation Saved",
-          message: `Your eco contribution to ${selectedCharity.name} has been updated to ${allocationPercent}%.`
+          title: "Allocation Preference Saved",
+          message: `Your planned allocation for ${selectedCharity.name} is ${allocationPercent}% (0 Impact Score points). Use "Donate Now" on a cause or campaign to complete a verified donation and earn 1 pt per ₹100.`
         });
         // Wait a split second to let success state show, then close
         setTimeout(() => {
