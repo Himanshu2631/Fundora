@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin, handleAdminApiError } from "@/lib/admin-auth";
+import { createAdminClient } from "@/lib/supabase-admin";
 import { PLAN_MONTHLY_PRICES } from "@/lib/plans";
 import {
   getNetPaymentAmount,
@@ -13,7 +14,8 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request) {
   try {
-    const { supabase } = await requireAdmin(request, request?.supabaseClient || null);
+    await requireAdmin(request, request?.supabaseClient || null);
+    const dbClient = request?.supabaseClient || (await createAdminClient(request?.cookies));
 
     const [
       profilesRes,
@@ -27,16 +29,16 @@ export async function GET(request) {
       participationRes,
       entriesRes,
     ] = await Promise.all([
-      supabase.from("profiles").select("id, email, full_name, role, account_status, created_at"),
-      supabase.from("subscriptions").select("*"),
-      supabase.from("charities").select("id, name, category, status, featured, raised, created_at"),
-      supabase.from("payments").select("id, user_id, amount, refunded_amount, status, payment_type, is_mock, stripe_livemode, verified_source, stripe_invoice_id, created_at"),
-      supabase.from("user_charity_selections").select("id, user_id, charity_id, contribution_percentage"),
-      supabase.from("charity_distributions").select("id, payment_id, amount, distribution_status, is_simulated, settlement_mode"),
-      supabase.from("scores").select("id, user_id, score"),
-      supabase.from("campaign_viability_assessments").select("id, viability_score, risk_level, created_at"),
-      supabase.from("draw_participation").select("id, status"),
-      supabase.from("draw_entries").select("id"),
+      dbClient.from("profiles").select("id, email, full_name, role, account_status, created_at"),
+      dbClient.from("subscriptions").select("*"),
+      dbClient.from("charities").select("id, name, category, status, featured, raised, created_at"),
+      dbClient.from("payments").select("id, user_id, amount, refunded_amount, status, payment_type, is_mock, stripe_livemode, verified_source, stripe_invoice_id, created_at"),
+      dbClient.from("user_charity_selections").select("id, user_id, charity_id, contribution_percentage"),
+      dbClient.from("charity_distributions").select("id, payment_id, amount, distribution_status, is_simulated, settlement_mode"),
+      dbClient.from("scores").select("id, user_id, score"),
+      dbClient.from("campaign_viability_assessments").select("id, viability_score, risk_level, created_at"),
+      dbClient.from("draw_participation").select("id, status"),
+      dbClient.from("draw_entries").select("id"),
     ]);
 
     const profiles = profilesRes.data || [];

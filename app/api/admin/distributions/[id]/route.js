@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin, handleAdminApiError } from "@/lib/admin-auth";
+import { createAdminClient } from "@/lib/supabase-admin";
 import { getNetPaymentAmount, isVerifiedRealPayment } from "@/lib/payments";
 import { getRuntimeSecurityPolicy } from "@/lib/runtimeMode";
 
@@ -9,7 +10,8 @@ const ALLOWED_STATUSES = new Set(["planned", "pending_settlement", "completed", 
 
 export async function PATCH(request, context) {
   try {
-    const { supabase, user } = await requireAdmin(request, request?.supabaseClient || null);
+    const { user } = await requireAdmin(request, request?.supabaseClient || null);
+    const dbClient = request?.supabaseClient || (await createAdminClient(request?.cookies));
     const params = await context.params;
     const distId = params?.id;
 
@@ -27,7 +29,7 @@ export async function PATCH(request, context) {
       );
     }
 
-    const { data: existingDist, error: fetchDistError } = await supabase
+    const { data: existingDist, error: fetchDistError } = await dbClient
       .from("charity_distributions")
       .select("id, payment_id, amount, distribution_status, is_simulated, settlement_mode")
       .eq("id", distId)
@@ -84,7 +86,7 @@ export async function PATCH(request, context) {
         );
       }
 
-      const { data: payment, error: paymentError } = await supabase
+      const { data: payment, error: paymentError } = await dbClient
         .from("payments")
         .select("id, amount, refunded_amount, status, is_mock, verified_source, stripe_invoice_id, stripe_livemode")
         .eq("id", existingDist.payment_id)
@@ -114,7 +116,7 @@ export async function PATCH(request, context) {
       }
 
       const netEligibleAmount = getNetPaymentAmount(payment);
-      const { data: siblingDists, error: siblingError } = await supabase
+      const { data: siblingDists, error: siblingError } = await dbClient
         .from("charity_distributions")
         .select("id, amount, distribution_status")
         .eq("payment_id", existingDist.payment_id);
@@ -141,7 +143,7 @@ export async function PATCH(request, context) {
       updates.is_simulated = false;
     }
 
-    const { data, error } = await supabase
+    const { data, error } = await dbClient
       .from("charity_distributions")
       .update(updates)
       .eq("id", distId)

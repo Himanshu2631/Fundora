@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin, handleAdminApiError } from "@/lib/admin-auth";
+import { createAdminClient } from "@/lib/supabase-admin";
 import {
   simulateSandboxDistribution,
   DistributionSimulationError,
@@ -9,7 +10,8 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request, context) {
   try {
-    const { supabase, user } = await requireAdmin(request, request?.supabaseClient || null);
+    const { user } = await requireAdmin(request, request?.supabaseClient || null);
+    const dbClient = request?.supabaseClient || (await createAdminClient(request?.cookies));
     const params = await context.params;
     const distId = params?.id;
 
@@ -19,7 +21,7 @@ export async function POST(request, context) {
 
     const body = await request.json().catch(() => ({}));
     const result = await simulateSandboxDistribution({
-      supabase,
+      supabase: dbClient,
       distributionId: distId,
       adminUserId: user.id,
       notes: body?.notes || "",

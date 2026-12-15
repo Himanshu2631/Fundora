@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin, handleAdminApiError } from "@/lib/admin-auth";
+import { createAdminClient } from "@/lib/supabase-admin";
 import { getNetPaymentAmount, isMockPaymentRecord, isSandboxStripePayment } from "@/lib/payments";
 import { classifyDistributionCategory } from "@/services/distributionService";
 import { getRuntimeSecurityPolicy } from "@/lib/runtimeMode";
@@ -8,14 +9,15 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request) {
   try {
-    const { supabase } = await requireAdmin(request, request?.supabaseClient || null);
+    await requireAdmin(request, request?.supabaseClient || null);
+    const dbClient = request?.supabaseClient || (await createAdminClient(request?.cookies));
 
     const [allocRes, distRes, profilesRes, charitiesRes, paymentsRes] = await Promise.all([
-      supabase.from("user_charity_selections").select("*").order("created_at", { ascending: false }),
-      supabase.from("charity_distributions").select("*").order("created_at", { ascending: false }),
-      supabase.from("profiles").select("id, email, full_name"),
-      supabase.from("charities").select("id, name, category"),
-      supabase.from("payments").select("id, amount, refunded_amount, status, is_mock, verified_source, stripe_livemode, stripe_invoice_id"),
+      dbClient.from("user_charity_selections").select("*").order("created_at", { ascending: false }),
+      dbClient.from("charity_distributions").select("*").order("created_at", { ascending: false }),
+      dbClient.from("profiles").select("id, email, full_name"),
+      dbClient.from("charities").select("id, name, category"),
+      dbClient.from("payments").select("id, amount, refunded_amount, status, is_mock, verified_source, stripe_livemode, stripe_invoice_id"),
     ]);
 
     const profilesMap = new Map((profilesRes.data || []).map((p) => [p.id, p]));
