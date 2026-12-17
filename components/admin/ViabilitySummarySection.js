@@ -49,6 +49,15 @@ export default function ViabilitySummarySection() {
 
   useEffect(() => {
     fetchViabilitySummary();
+    const handleRefresh = () => fetchViabilitySummary();
+    if (typeof window !== "undefined") {
+      window.addEventListener("fundora:assessments-updated", handleRefresh);
+    }
+    return () => {
+      if (typeof window !== "undefined") {
+        window.removeEventListener("fundora:assessments-updated", handleRefresh);
+      }
+    };
   }, []);
 
   const formatRelativeTime = (isoString) => {

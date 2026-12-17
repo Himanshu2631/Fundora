@@ -135,7 +135,12 @@ export default function AdminCampaignsPage() {
       const res = await fetch("/api/admin/assessments/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ campaignId, assessmentType, allowLegacyBenchmark: false }),
+        body: JSON.stringify({
+          campaignId,
+          assessmentType,
+          allowLegacyBenchmark: false,
+          allowUnsupportedSocialFeatures: true,
+        }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.success) {

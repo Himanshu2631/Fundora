@@ -273,6 +273,36 @@ export default function AssessmentDetailClient({ initialAssessment = null, asses
   const supportingFactors = Array.isArray(assessment.top_supporting_factors) ? assessment.top_supporting_factors : [];
   const riskFactors = Array.isArray(assessment.top_risk_factors) ? assessment.top_risk_factors : [];
 
+  const liveProgress = assessment.finite_campaign?.progress || assessment.charity_progress || null;
+  const currentNetRaised = Number(
+    liveProgress?.net_raised ?? assessment.feature_snapshot?.current_total_raised_native ?? 0
+  );
+  const currentCurrency = String(
+    liveProgress?.currency ||
+      assessment.finite_campaign?.currency ||
+      assessment.feature_snapshot?.current_funding_currency ||
+      "INR"
+  ).toUpperCase();
+  const first48hRaisedNative = Number(
+    liveProgress?.first_48h_net_raised ?? assessment.feature_snapshot?.first_48h_raised_native ?? 0
+  );
+  const currentPaymentCount = Number(
+    liveProgress?.verified_payment_count ??
+      assessment.feature_snapshot?.current_payment_count ??
+      assessment.attribution_audit?.current_payment_count ??
+      0
+  );
+  const post48hNetRaised = Math.max(0, Math.round((currentNetRaised - first48hRaisedNative) * 100) / 100);
+  const finiteGoalAmount = Number(assessment.finite_campaign?.funding_goal ?? 0);
+  const isGoalReached = Boolean(
+    assessment.finite_campaign &&
+      (assessment.finite_campaign.outcome_status === "funded" ||
+        (finiteGoalAmount > 0 && currentNetRaised >= finiteGoalAmount))
+  );
+  const hasPost48hFundingMismatch =
+    assessment.risk_level !== "LOW RISK" &&
+    (isGoalReached || (currentNetRaised > 0 && first48hRaisedNative === 0));
+
   return (
     <motion.div
       variants={containerVariants}
@@ -503,6 +533,29 @@ export default function AssessmentDetailClient({ initialAssessment = null, asses
         </Card>
       </motion.div>
 
+      {/* ── Live Funding Reality vs 48h Historical Risk Notice ── */}
+      {hasPost48hFundingMismatch && (
+        <motion.div variants={itemVariants}>
+          <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-start gap-3 text-emerald-200">
+            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+            <div className="space-y-1 text-xs leading-relaxed">
+              <p className="font-bold text-emerald-300">
+                {isGoalReached
+                  ? `Actual Campaign Status: Goal Reached / Funded (${currentCurrency} ${currentNetRaised.toLocaleString("en-IN")} of ${currentCurrency} ${finiteGoalAmount.toLocaleString("en-IN")})`
+                  : `Verified Post-48h Contributions Recorded (${currentCurrency} ${currentNetRaised.toLocaleString("en-IN")} Total Raised)`}
+              </p>
+              <p className="text-emerald-200/85 text-[11px]">
+                The <strong>{assessment.risk_level}</strong> benchmark score above evaluates only the{" "}
+                <strong>first 48 hours after launch</strong> ({assessment.feature_snapshot?.funding_goal_currency || "USD"}{" "}
+                {Number(assessment.feature_snapshot?.first_48h_raised_native ?? 0).toLocaleString("en-IN")} raised within 48h) to
+                prevent post-window target leakage. {currentCurrency} {post48hNetRaised.toLocaleString("en-IN")} in verified
+                contributions arrived after the 48-hour cutoff and are tracked below in Current Net Raised.
+              </p>
+            </div>
+          </div>
+        </motion.div>
+      )}
+
       {/* ── Financial Attribution Audit Card (When Available) ── */}
       {assessment.attribution_audit && (
         <motion.div variants={itemVariants}>
@@ -518,13 +571,13 @@ export default function AssessmentDetailClient({ initialAssessment = null, asses
                 </Badge>
               </div>
               <CardDescription className="text-[11px] text-[#8A9690]">
-                Verified subscription revenue and allocation derivation audit
+                {assessment.attribution_audit.reason || "Verified revenue and 48-hour window attribution derivation audit"}
               </CardDescription>
             </CardHeader>
             <CardContent className="p-5 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                 <div className="p-3 rounded-lg bg-[#060C0A]/60 border border-[#162520] space-y-1">
-                  <span className="text-[10px] text-[#8A9690] uppercase font-semibold">Attributed Early Revenue</span>
+                  <span className="text-[10px] text-[#8A9690] uppercase font-semibold">48h Window Revenue (Model Input)</span>
                   <p className="text-base font-bold text-white font-mono">
                     {assessment.attribution_audit.currency || "USD"}{" "}
                     {Number(
@@ -535,15 +588,22 @@ export default function AssessmentDetailClient({ initialAssessment = null, asses
                   </p>
                 </div>
                 <div className="p-3 rounded-lg bg-[#060C0A]/60 border border-[#162520] space-y-1">
-                  <span className="text-[10px] text-[#8A9690] uppercase font-semibold">Verified Settled Payments</span>
-                  <p className="text-base font-bold text-white font-mono">
-                    {assessment.attribution_audit.deduped_succeeded_payments_count ??
-                      assessment.attribution_audit.verified_payments_count ??
-                      0}
+                  <span className="text-[10px] text-[#8A9690] uppercase font-semibold">Current Verified Raised</span>
+                  <p className="text-base font-bold text-emerald-300 font-mono">
+                    {currentCurrency} {currentNetRaised.toLocaleString("en-IN")}
                   </p>
                 </div>
                 <div className="p-3 rounded-lg bg-[#060C0A]/60 border border-[#162520] space-y-1">
-                  <span className="text-[10px] text-[#8A9690] uppercase font-semibold">Active Charity Selections</span>
+                  <span className="text-[10px] text-[#8A9690] uppercase font-semibold">Verified Payments (48h / Total)</span>
+                  <p className="text-base font-bold text-white font-mono">
+                    {assessment.attribution_audit.deduped_succeeded_payments_count ??
+                      assessment.attribution_audit.verified_payments_count ??
+                      0}{" "}
+                    / {currentPaymentCount}
+                  </p>
+                </div>
+                <div className="p-3 rounded-lg bg-[#060C0A]/60 border border-[#162520] space-y-1">
+                  <span className="text-[10px] text-[#8A9690] uppercase font-semibold">Active Charity Selections (48h)</span>
                   <p className="text-base font-bold text-white font-mono">
                     {assessment.attribution_audit.selections_48h_count ??
                       assessment.attribution_audit.charity_selections_count ??
@@ -560,7 +620,7 @@ export default function AssessmentDetailClient({ initialAssessment = null, asses
       )}
 
       {/* ── Finite-Goal Campaign Snapshot & Outcome Context (Objective 6) ── */}
-      {(assessment.finite_campaign || assessment.feature_snapshot?.funding_goal_native) && (
+      {(assessment.finite_campaign || assessment.charity_progress || assessment.feature_snapshot?.funding_goal_native) && (
         <motion.div variants={itemVariants}>
           <Card className="bg-[#0A1C16] border-[#162520]">
             <CardHeader className="pb-3 border-b border-[#162520]">
@@ -568,14 +628,20 @@ export default function AssessmentDetailClient({ initialAssessment = null, asses
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-emerald-400" />
                   <CardTitle className="text-sm font-bold text-white">
-                    Finite-Goal Campaign Snapshot vs. Current Progress
+                    {assessment.finite_campaign
+                      ? "Finite-Goal Campaign Snapshot vs. Current Progress"
+                      : "Charity Benchmark 48h Snapshot vs. Current Verified Funding"}
                   </CardTitle>
                 </div>
-                {assessment.finite_campaign?.outcome_status && (
+                {assessment.finite_campaign?.outcome_status ? (
                   <Badge variant="outline" className="bg-emerald-500/10 text-emerald-300 border-emerald-500/20 text-[10px] font-mono uppercase">
-                    Outcome: {assessment.finite_campaign.outcome_status}
+                    Outcome: {isGoalReached && assessment.finite_campaign.outcome_status === "ongoing" ? "funded (goal reached)" : assessment.finite_campaign.outcome_status}
                   </Badge>
-                )}
+                ) : currentNetRaised > 0 ? (
+                  <Badge variant="outline" className="bg-emerald-500/10 text-emerald-300 border-emerald-500/20 text-[10px] font-mono uppercase">
+                    Live Verified Funding: {currentCurrency} {currentNetRaised.toLocaleString("en-IN")}
+                  </Badge>
+                ) : null}
               </div>
               <CardDescription className="text-[11px] text-[#8A9690]">
                 48-hour snapshot telemetry is isolated from current post-cutoff fundraising totals to prevent temporal leakage.
@@ -584,7 +650,9 @@ export default function AssessmentDetailClient({ initialAssessment = null, asses
             <CardContent className="p-5 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <div className="p-3 rounded-lg bg-[#060C0A]/60 border border-[#162520] space-y-1">
-                  <span className="text-[10px] text-[#8A9690] uppercase font-semibold">Funding Target</span>
+                  <span className="text-[10px] text-[#8A9690] uppercase font-semibold">
+                    {assessment.finite_campaign ? "Funding Target" : "Benchmark Target"}
+                  </span>
                   <p className="text-sm font-bold text-white font-mono">
                     {assessment.feature_snapshot?.funding_goal_currency || assessment.finite_campaign?.currency || "INR"}{" "}
                     {Number(
@@ -603,9 +671,8 @@ export default function AssessmentDetailClient({ initialAssessment = null, asses
                 </div>
                 <div className="p-3 rounded-lg bg-[#060C0A]/60 border border-[#162520] space-y-1">
                   <span className="text-[10px] text-[#8A9690] uppercase font-semibold">Current Net Raised</span>
-                  <p className="text-sm font-bold text-white font-mono">
-                    {assessment.finite_campaign?.currency || "INR"}{" "}
-                    {Number(assessment.finite_campaign?.progress?.net_raised ?? 0).toLocaleString("en-IN")}
+                  <p className="text-sm font-bold text-emerald-300 font-mono">
+                    {currentCurrency} {currentNetRaised.toLocaleString("en-IN")}
                   </p>
                 </div>
                 <div className="p-3 rounded-lg bg-[#060C0A]/60 border border-[#162520] space-y-1">

@@ -117,6 +117,18 @@ export default function CampaignViabilityTable({ onSelectAssessment }) {
     fetchAssessments();
   }, [fetchAssessments]);
 
+  useEffect(() => {
+    const handleRefresh = () => fetchAssessments();
+    if (typeof window !== "undefined") {
+      window.addEventListener("fundora:assessments-updated", handleRefresh);
+    }
+    return () => {
+      if (typeof window !== "undefined") {
+        window.removeEventListener("fundora:assessments-updated", handleRefresh);
+      }
+    };
+  }, [fetchAssessments]);
+
   const handleRiskChange = (newRisk) => {
     setRiskFilter(newRisk);
     setPage(1);
@@ -309,9 +321,10 @@ export default function CampaignViabilityTable({ onSelectAssessment }) {
             <Table>
               <TableHeader>
                 <TableRow className="border-[#162520] hover:bg-transparent">
-                  <TableHead className="text-[#8A9690] text-[10px] uppercase font-bold py-3 pl-5">Campaign</TableHead>
+                  <TableHead className="text-[#8A9690] text-[10px] uppercase font-bold py-3 pl-5">Campaign / Cause</TableHead>
+                  <TableHead className="text-[#8A9690] text-[10px] uppercase font-bold py-3">Live Funding</TableHead>
                   <TableHead className="text-[#8A9690] text-[10px] uppercase font-bold py-3 text-center">Viability Score</TableHead>
-                  <TableHead className="text-[#8A9690] text-[10px] uppercase font-bold py-3">Risk Level</TableHead>
+                  <TableHead className="text-[#8A9690] text-[10px] uppercase font-bold py-3">48h Risk Level</TableHead>
                   <TableHead className="text-[#8A9690] text-[10px] uppercase font-bold py-3 text-right">Risk Probability</TableHead>
                   <TableHead className="text-[#8A9690] text-[10px] uppercase font-bold py-3 text-center">Horizon</TableHead>
                   <TableHead className="text-[#8A9690] text-[10px] uppercase font-bold py-3">Model</TableHead>
@@ -338,6 +351,38 @@ export default function CampaignViabilityTable({ onSelectAssessment }) {
                             <span className="font-mono text-[9px] text-[#8A9690]/70">
                               {item.campaign_id ? String(item.campaign_id).slice(0, 8) : "—"}
                             </span>
+                          </div>
+                        </div>
+                      </TableCell>
+
+                      {/* Live Funding Status Column */}
+                      <TableCell className="py-3.5">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-mono text-xs font-bold text-emerald-300">
+                              {item.funding_currency || "INR"}{" "}
+                              {Number(item.current_net_raised ?? 0).toLocaleString("en-IN")}
+                            </span>
+                            {item.funding_goal > 0 && item.entity_kind !== "charity_benchmark" && (
+                              <span className="text-[10px] text-[#8A9690] font-mono">
+                                / {Number(item.funding_goal).toLocaleString("en-IN")}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {item.goal_reached ? (
+                              <Badge className="text-[9px] px-1.5 py-0 border bg-emerald-500/15 text-emerald-300 border-emerald-500/30">
+                                Goal Reached ({item.progress_percentage ?? 100}%)
+                              </Badge>
+                            ) : Number(item.current_net_raised ?? 0) > Number(item.first_48h_raised_native ?? 0) ? (
+                              <span className="text-[10px] text-emerald-400/90">
+                                Post-48h funded ({item.verified_payment_count || 0} tx)
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-[#8A9690]">
+                                48h Raised: {Number(item.first_48h_raised_native ?? 0).toLocaleString("en-IN")}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </TableCell>

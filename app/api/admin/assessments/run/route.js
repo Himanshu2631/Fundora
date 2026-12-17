@@ -2,6 +2,7 @@ import { NextResponse } from "next/server.js";
 import { createServer } from "../../../../../lib/supabase-server.js";
 import { verifyAdminUser } from "../../../../../lib/ml/adminAssessmentService.js";
 import { runCampaignViabilityAssessment } from "../../../../../lib/ml/assessmentRunner.js";
+import { getRuntimeSecurityPolicy } from "../../../../../lib/runtimeMode.js";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -22,6 +23,10 @@ export async function POST(request) {
     const campaignId = typeof body?.campaignId === "string" ? body.campaignId.trim() : "";
     const requestedType = typeof body?.assessmentType === "string" ? body.assessmentType.trim() : "reassessment";
     const allowLegacyBenchmark = Boolean(body?.allowLegacyBenchmark);
+    const runtimePolicy = getRuntimeSecurityPolicy();
+    const allowUnsupportedSocialFeatures =
+      runtimePolicy.mode !== "real_production" &&
+      Boolean(body?.allowUnsupportedSocialFeatures);
 
     if (!campaignId) {
       return NextResponse.json({ error: "Valid campaignId is required." }, { status: 400 });
@@ -34,6 +39,7 @@ export async function POST(request) {
       supabaseClient: supabase,
       assessment_type: requestedType,
       requireFiniteCampaign: !allowLegacyBenchmark,
+      allowUnsupportedSocialFeatures,
     });
 
     const status = result.success ? (result.skipped ? 200 : 201) : 422;

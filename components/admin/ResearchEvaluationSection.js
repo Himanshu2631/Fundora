@@ -87,6 +87,7 @@ export default function ResearchEvaluationSection({ research }) {
           campaignId: selectedCharityId,
           assessmentType,
           allowLegacyBenchmark: chosen ? !chosen.isFiniteCampaign : true,
+          allowUnsupportedSocialFeatures: chosen ? Boolean(chosen.isFiniteCampaign) : false,
         }),
       });
       const json = await res.json();
@@ -102,6 +103,9 @@ export default function ResearchEvaluationSection({ research }) {
           text: `Completed live ${json.assessment?.model?.name || "XGBoost"} assessment (Viability Score: ${json.assessment?.viability_score}/100, ${json.assessment?.risk_level}).`,
           assessmentId: json.assessmentId || null,
         });
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new Event("fundora:assessments-updated"));
+        }
         router.refresh();
       }
     } catch (err) {
